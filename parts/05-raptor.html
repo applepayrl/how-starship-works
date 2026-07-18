@@ -1,0 +1,105 @@
+<div class="col">
+<h2 id="sec-raptor">Raptor: the engine problem</h2>
+
+<p>A fully reusable rocket needs an engine that is simultaneously very efficient (the
+logarithm again), very powerful for its size (33 of them must fit under a 9&nbsp;m hull),
+gentle on itself (it must fly dozens of times without an overhaul), and cheap (SpaceX
+wants to build one <em>per day</em>). No engine in history had all four. Raptor is the
+attempt, and its two defining choices are the fuel it burns and the way it burns it.</p>
+
+<h3>Choice one: methane</h3>
+
+<p>Rocket fuel is a three-way trade. Kerosene (RP-1) is dense and easy but filthy;
+hydrogen is supremely efficient but absurdly fluffy and hard to handle; methane sits
+in between — and the in-between turns out to be exactly where a reusable Mars rocket
+wants to live:</p>
+</div>
+
+<figure class="w" id="w-prop">
+  <div class="panel">
+    <canvas height="360"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>The three main pump-fed fuels, each burned with liquid oxygen. Toggle the
+  lenses to see why the “boring middle option” wins for a reusable Mars vehicle.</figcaption>
+</figure>
+
+<div class="col">
+<p>Three properties do the deciding. First, <strong>coking</strong>: kerosene is a soup
+of long molecules that crack into soot inside hot engine passages — fine if you fly once,
+poison for an engine that must run daily without cleaning. Methane, one carbon atom,
+burns essentially clean. Second, <strong>temperature compatibility</strong>: liquid
+methane (−162&nbsp;°C) and liquid oxygen (−183&nbsp;°C) are near-neighbors, so the tanks can
+share a lightweight common dome and even a common insulation strategy; hydrogen
+(−253&nbsp;°C) freezes the oxygen next door and leaks through solid metal. Third —
+the long game — <strong>you can make methane on Mars</strong>. The Sabatier reaction,
+chemistry known since the 1890s, turns Martian CO₂ plus water ice into CH₄ and O₂ with
+nothing but energy. A kerosene rocket on Mars is a monument; a methane rocket is a
+round-trip ticket.</p>
+
+<h3>Choice two: burn everything, twice</h3>
+
+<p>The second decision is stranger and prouder: Raptor is the first engine ever flown
+using <strong>full-flow staged combustion</strong> — a cycle sketched in textbooks for
+sixty years and abandoned by two superpowers as too hard (the Soviet RD-270 and the
+US IPD demonstrator never flew).</p>
+
+<p>The problem it solves: every big engine needs turbopumps, and the turbines that spin
+them need hot gas. Where do you get it, and where does it go afterward?</p>
+</div>
+
+<figure class="w" id="w-cycles">
+  <div class="panel">
+    <canvas height="440"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Three ways to power a turbopump. Watch the animated flow: in a gas
+  generator, the turbine exhaust (gray) is thrown overboard. Full-flow sends every
+  gram through the chamber — and both turbines run cool.</figcaption>
+</figure>
+
+<div class="col">
+<p>In the classic <strong>gas-generator</strong> cycle (Merlin, the F-1), a small burner
+drives the turbine and dumps its sooty exhaust overboard — simple, but a few percent of
+your propellant does no pushing. <strong>Oxygen-rich staged combustion</strong> (the
+Soviet RD-180 masterpiece) routes the turbine gas into the chamber so nothing is wasted,
+but one turbine must now swallow all the pump power, running scorching hot and, worse,
+in pure hot oxygen — which burns metal like a cutting torch. The Soviets solved that
+with heroic metallurgy.</p>
+
+<p><strong>Full-flow</strong> splits the job in two: an oxygen-rich preburner drives the
+oxygen pump, a fuel-rich preburner drives the methane pump, and <em>all</em> propellant
+passes through a preburner before the chamber. Two turbines sharing the work means each
+runs hundreds of degrees cooler — which is precisely the reusability currency Raptor
+needs: turbine temperature is what kills engine life. And because propellant arrives in
+the chamber already hot and gaseous, it mixes and burns more completely, letting Raptor
+sustain the highest chamber pressure ever flown — about 300&nbsp;bar, with Raptor&nbsp;3
+targeting ~350. High pressure is how you get huge thrust from a small nozzle, which is
+how 33 engines fit under one hull.</p>
+
+<div class="guess"><span class="tag">Grounded guess</span> SpaceX has published thrust,
+pressure, and Isp figures but almost nothing about Raptor's internal temperatures or
+turbine life. The claim that full-flow buys engine life follows from first principles
+(lower turbine inlet temperature, gas-gas injection, no coking) and is the consensus
+engineering read — but actual Raptor lifetime numbers between overhauls are not public.</div>
+
+<h3>Thirty-three engines</h3>
+
+<p>Why so many? Partly because Raptor is sized for the Ship (where three lift a nearly
+empty vehicle), partly manufacturing: one engine built by the thousand is cheaper per
+newton than a hand-built monster like the F-1. But mostly it buys <strong>engine-out
+tolerance</strong>: with 33, losing one costs 3% of thrust; several flights have lost
+engines and flown on. It also gives fine-grained steering — only the inner 13 gimbal.
+The price is plumbing complexity and the risk of one failure damaging neighbors, the
+problem that killed the N1. Try both below: drag to steer, click engines to fail them.</p>
+</div>
+
+<figure class="w" id="w-engines">
+  <div class="panel">
+    <canvas height="440"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Looking up at the booster's tail. The inner 13 engines gimbal to steer
+  (drag anywhere); the outer 20 are fixed. Click engines to fail them and watch the
+  vehicle compensate — up to a point.</figcaption>
+</figure>

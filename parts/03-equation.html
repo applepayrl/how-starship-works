@@ -1,0 +1,51 @@
+<div class="col">
+<h2 id="sec-eq">The tyranny of the rocket equation</h2>
+
+<p>Why is Starship so big? And why did nobody build a fully reusable rocket in the
+sixty-plus years before it? Both answers live in one short formula, and it's worth
+feeling it in your hands before we go further.</p>
+
+<p>A rocket speeds up by throwing mass backwards. How much total speed change
+(<em>delta-v</em>, Δv) it can manage depends on only two things: how fast the engine
+throws propellant out the back (exhaust velocity, set by the engine and fuel), and
+what <em>fraction</em> of the vehicle is propellant. Tsiolkovsky wrote it down in 1903:</p>
+
+<p style="text-align:center; font-family:var(--mono); font-size:1.05rem;">
+Δv&nbsp;=&nbsp;v<sub>e</sub>&nbsp;·&nbsp;ln(&nbsp;m<sub>full</sub>&nbsp;/&nbsp;m<sub>empty</sub>&nbsp;)</p>
+
+<p>The logarithm is the villain of this story. Reaching low Earth orbit takes about
+<strong>9.4&nbsp;km/s</strong> of delta-v (orbital speed is 7.8; the rest is lost to gravity
+and drag on the way up). With the best chemical engines ever built, the logarithm says
+your rocket must be roughly 90% propellant — leaving about 10% for <em>everything
+else</em>: tanks, engines, plumbing, and whatever you actually wanted to deliver. Try
+it yourself:</p>
+</div>
+
+<figure class="w" id="w-eq">
+  <div class="panel">
+    <canvas height="360"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>The rocket-equation playground. The stacked bar is your rocket; the gauge
+  is how far it gets. Now switch on the reuse hardware and watch your payload evaporate.</figcaption>
+</figure>
+
+<div class="col">
+<p>Play with the toggles above and a brutal trade appears. Every kilogram of
+reusability hardware — landing propellant, header tanks, flaps, heat-shield tiles,
+grid fins — is a kilogram subtracted <em>directly</em> from payload, because the
+equation doesn't care whether the mass riding to orbit is a satellite or a flap.
+On a small rocket, the fixed cost of that hardware eats the entire payload: this is
+why nobody made a reusable <em>small</em> orbital rocket. The Space Shuttle carried its
+reuse hardware too, but threw away its huge tank and refurbished the rest for months.</p>
+
+<p>Starship's answer is blunt: <strong>make the rocket so large that the reuse
+hardware becomes a rounding error</strong>. The flaps, tiles, and landing propellant
+cost the Ship perhaps 40–60 tonnes of theoretical payload — and it still delivers
+100+ tonnes. Scale is not a stunt; it is the enabling technology. It also explains the
+two-stage split: a single-stage vehicle carrying all that delta-v alone would have
+essentially nothing left over (drag the "single stage" preset to see it fail).</p>
+
+<p>Everything else in this essay — the steel, the engine, the belly flop — is a fight
+to claw back percentage points from that logarithm.</p>
+</div>

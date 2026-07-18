@@ -1,0 +1,2781 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How Starship Works</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#fafbfc; --fig:#eef2f6; --figline:#dfe6ec; --card:#ffffff;
+  --ink:#20262e; --ink2:#5a6572; --ink3:#8d97a3; --rule:#e2e8ee;
+  --accent:#c85f24; --accent-soft:#f3e2d6;
+  --lox:#5b8fd4; --ch4:#dea23c; --hot:#d95f2b; --steel:#b8c2cc; --tile:#2c3138;
+  --good:#4d8a5c; --bad:#b4534b;
+  --sky0:#dfe9f2; --sky1:#f4f7fa;
+  --sans:"Avenir Next","Seravek","Segoe UI",system-ui,sans-serif;
+  --serif:"Charter","Iowan Old Style",Georgia,serif;
+  --mono:"SF Mono",ui-monospace,"Cascadia Code",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#14181d; --fig:#1b2129; --figline:#252d37; --card:#1f2630;
+    --ink:#e5e9ee; --ink2:#a3adb9; --ink3:#6d7885; --rule:#272f39;
+    --accent:#e2803f; --accent-soft:#3a2a1e;
+    --lox:#6f9fdd; --ch4:#e2ab4c; --hot:#e2703a; --steel:#8b96a2; --tile:#40474f;
+    --good:#68a276; --bad:#c9736b;
+    --sky0:#1d2733; --sky1:#171d25;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181d; --fig:#1b2129; --figline:#252d37; --card:#1f2630;
+  --ink:#e5e9ee; --ink2:#a3adb9; --ink3:#6d7885; --rule:#272f39;
+  --accent:#e2803f; --accent-soft:#3a2a1e;
+  --lox:#6f9fdd; --ch4:#e2ab4c; --hot:#e2703a; --steel:#8b96a2; --tile:#40474f;
+  --good:#68a276; --bad:#c9736b;
+  --sky0:#1d2733; --sky1:#171d25;
+}
+:root[data-theme="light"]{
+  --bg:#fafbfc; --fig:#eef2f6; --figline:#dfe6ec; --card:#ffffff;
+  --ink:#20262e; --ink2:#5a6572; --ink3:#8d97a3; --rule:#e2e8ee;
+  --accent:#c85f24; --accent-soft:#f3e2d6;
+  --lox:#5b8fd4; --ch4:#dea23c; --hot:#d95f2b; --steel:#b8c2cc; --tile:#2c3138;
+  --good:#4d8a5c; --bad:#b4534b;
+  --sky0:#dfe9f2; --sky1:#f4f7fa;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:var(--serif); font-size:19px; line-height:1.68;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+main{max-width:100%;}
+.col{max-width:42rem; margin:0 auto; padding:0 1.25rem}
+p{margin:0 0 1.35em}
+a{color:var(--accent); text-decoration:none; border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+strong{font-weight:600}
+em{font-style:italic}
+header.hero{padding:4.5rem 0 0}
+header.hero h1{
+  font-family:var(--sans); font-weight:600; letter-spacing:-.02em;
+  font-size:clamp(2.1rem,6vw,3.1rem); line-height:1.12; margin:0 0 .6rem;
+  text-wrap:balance;
+}
+header.hero .sub{font-size:1.06rem; color:var(--ink2); margin-bottom:.4rem}
+header.hero .meta{font-family:var(--sans); font-size:.82rem; color:var(--ink3); letter-spacing:.04em; text-transform:uppercase; margin-bottom:2.4rem}
+h2{
+  font-family:var(--sans); font-weight:600; letter-spacing:-.015em;
+  font-size:1.72rem; line-height:1.2; margin:3.2rem 0 1.1rem; text-wrap:balance;
+}
+h3{
+  font-family:var(--sans); font-weight:600; font-size:1.14rem;
+  margin:2.2rem 0 .8rem; letter-spacing:-.01em;
+}
+hr{border:none; border-top:1px solid var(--rule); margin:3rem auto; max-width:42rem}
+/* figures */
+figure.w{
+  margin:2.1rem auto; max-width:56rem; padding:0 .75rem;
+}
+figure.w .panel{
+  background:var(--fig); border:1px solid var(--figline); border-radius:12px;
+  padding:.9rem .9rem .7rem; position:relative;
+}
+figure.w canvas{
+  display:block; width:100%; border-radius:8px; touch-action:pan-y;
+}
+figure.w canvas.grab{cursor:grab}
+figure.w canvas.grab:active{cursor:grabbing}
+figcaption{
+  font-family:var(--sans); font-size:.86rem; color:var(--ink2);
+  max-width:38rem; margin:.7rem auto 0; text-align:center; line-height:1.5;
+}
+.hint{
+  position:absolute; top:1.35rem; right:1.4rem; pointer-events:none;
+  font-family:var(--sans); font-size:.72rem; letter-spacing:.05em; text-transform:uppercase;
+  color:var(--ink2); background:color-mix(in srgb,var(--card) 82%,transparent);
+  border:1px solid var(--figline); padding:.28em .7em; border-radius:99px;
+  opacity:.95; transition:opacity .5s;
+}
+.hint.off{opacity:0}
+/* controls */
+.ctl{
+  display:flex; flex-wrap:wrap; gap:.4rem 1.6rem; align-items:center;
+  padding:.75rem .35rem .15rem; font-family:var(--sans);
+}
+.ctl .group{display:flex; align-items:center; gap:.65rem; flex:1 1 15rem; min-width:14rem}
+.ctl label{font-size:.82rem; color:var(--ink2); white-space:nowrap; min-width:7.2em}
+.ctl output{
+  font-family:var(--mono); font-size:.8rem; color:var(--ink); min-width:5.2em; text-align:right;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+input[type=range]{
+  -webkit-appearance:none; appearance:none; flex:1; height:26px; background:none; margin:0; min-width:6rem;
+}
+input[type=range]::-webkit-slider-runnable-track{
+  height:4px; border-radius:2px;
+  background:linear-gradient(to right,var(--accent) 0 var(--p,50%),var(--figline) var(--p,50%) 100%);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none; width:18px; height:18px; border-radius:50%;
+  background:var(--card); border:2px solid var(--accent); margin-top:-7px;
+  box-shadow:0 1px 3px rgba(0,0,0,.18); cursor:ew-resize;
+}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--figline)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--accent)}
+input[type=range]::-moz-range-thumb{
+  width:14px;height:14px;border-radius:50%;background:var(--card);
+  border:2px solid var(--accent);cursor:ew-resize;
+}
+input[type=range]:focus-visible{outline:2px solid var(--accent); outline-offset:4px; border-radius:4px}
+.seg{
+  display:inline-flex; background:var(--figline); border-radius:9px; padding:3px; gap:2px;
+}
+.seg button{
+  font-family:var(--sans); font-size:.8rem; font-weight:500; color:var(--ink2);
+  background:none; border:none; border-radius:7px; padding:.36em .85em; cursor:pointer;
+}
+.seg button[aria-pressed="true"]{background:var(--card); color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg button:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+button.act{
+  font-family:var(--sans); font-size:.82rem; font-weight:600; color:var(--card);
+  background:var(--accent); border:none; border-radius:8px; padding:.45em 1.05em; cursor:pointer;
+}
+button.act:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
+button.act[disabled]{opacity:.45; cursor:default}
+button.ghost{
+  font-family:var(--sans); font-size:.82rem; font-weight:500; color:var(--ink2);
+  background:none; border:1px solid var(--figline); border-radius:8px; padding:.42em .95em; cursor:pointer;
+}
+button.ghost:hover{color:var(--ink)}
+button.ghost:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+/* callouts */
+.guess{
+  font-family:var(--sans); font-size:.9rem; line-height:1.55;
+  background:var(--accent-soft); border-radius:10px; padding:.9rem 1.1rem; margin:0 0 1.35em;
+  color:var(--ink);
+}
+.guess b{font-weight:600}
+.guess .tag{
+  display:inline-block; font-size:.68rem; font-weight:600; letter-spacing:.07em; text-transform:uppercase;
+  color:var(--accent); margin-right:.5em;
+}
+.note{
+  font-family:var(--sans); font-size:.9rem; line-height:1.55; color:var(--ink2);
+  border-left:2px solid var(--figline); padding:.1rem 0 .1rem 1.05rem; margin:0 0 1.35em;
+}
+/* info card under lineup */
+.infocard{
+  font-family:var(--sans); font-size:.86rem; background:var(--card); border:1px solid var(--figline);
+  border-radius:10px; padding:.7rem 1rem; margin-top:.6rem; display:flex; flex-wrap:wrap; gap:.2rem 1.6rem;
+  min-height:3.4rem; align-items:center;
+}
+.infocard .n{font-weight:600; font-size:.95rem}
+.infocard .d{color:var(--ink2)}
+.infocard .stat{white-space:nowrap; color:var(--ink2)}
+.infocard .stat b{color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums}
+/* comparison table */
+.tablewrap{overflow-x:auto; margin:1.6rem 0}
+table.cmp{
+  border-collapse:collapse; font-family:var(--sans); font-size:.85rem; width:100%; min-width:44rem;
+}
+table.cmp th{
+  text-align:left; font-weight:600; font-size:.75rem; letter-spacing:.05em; text-transform:uppercase;
+  color:var(--ink2); padding:.5em .9em; border-bottom:2px solid var(--figline);
+}
+table.cmp td{
+  padding:.55em .9em; border-bottom:1px solid var(--rule); vertical-align:top;
+  font-variant-numeric:tabular-nums;
+}
+table.cmp td:first-child{font-weight:600; white-space:nowrap}
+/* pros cons */
+.pcgrid{display:grid; grid-template-columns:repeat(auto-fit,minmax(17rem,1fr)); gap:1rem; margin:1.6rem 0}
+.pc{background:var(--fig); border:1px solid var(--figline); border-radius:12px; padding:1.1rem 1.25rem}
+.pc h4{
+  font-family:var(--sans); font-size:.78rem; font-weight:600; letter-spacing:.07em;
+  text-transform:uppercase; margin:0 0 .7rem;
+}
+.pc.good h4{color:var(--good)} .pc.bad h4{color:var(--bad)} .pc.open h4{color:var(--ink2)}
+.pc ul{margin:0; padding-left:1.1rem; font-family:var(--sans); font-size:.88rem; line-height:1.55; color:var(--ink)}
+.pc li{margin-bottom:.55em}
+.pc li b{font-weight:600}
+/* toc */
+nav.toc{
+  font-family:var(--sans); font-size:.9rem; background:var(--fig); border:1px solid var(--figline);
+  border-radius:12px; padding:1rem 1.3rem; margin:2.2rem 0;
+  column-width:15rem; column-gap:2.5rem;
+}
+nav.toc a{display:block; color:var(--ink2); border:none; padding:.22em 0}
+nav.toc a:hover{color:var(--accent)}
+footer{padding:1rem 0 4.5rem; color:var(--ink3); font-family:var(--sans); font-size:.85rem}
+footer .col{border-top:1px solid var(--rule); padding-top:2rem}
+/* cutaway labels */
+.lblbox{position:relative}
+.lbl{
+  position:absolute; font-family:var(--sans); font-size:.74rem; font-weight:500; line-height:1.25;
+  color:var(--ink2); background:color-mix(in srgb,var(--card) 88%,transparent);
+  border:1px solid var(--figline); border-radius:7px; padding:.2em .55em; cursor:pointer;
+  white-space:nowrap; user-select:none; -webkit-user-select:none;
+}
+.lbl.onn{color:var(--card); background:var(--accent); border-color:var(--accent)}
+@media (max-width:640px){
+  body{font-size:17px}
+  .ctl label{min-width:0}
+  .hint{display:none}
+  .lbl{font-size:.6rem; padding:.14em .4em}
+}
+@media (prefers-reduced-motion: reduce){
+  .hint{transition:none}
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="col">
+    <h1>How Starship Works</h1>
+    <div class="sub">An interactive tour of the largest flying machine ever built — and of every stubborn engineering decision inside it.</div>
+    <div class="meta">Interactive essay · figures are draggable, scrubbable, and pokeable</div>
+  </div>
+</header>
+
+<div class="col">
+<p>Every orbital rocket in history has worked roughly the same way: you build a machine
+about as complicated as an airliner, fill it with propellant, fly it once, and throw
+it away. Imagine if a Boeing 747 were scrapped after a single flight — a ticket from
+New York to London would cost about a million dollars. That, in one sentence, is why
+spaceflight is expensive. It isn't the fuel; propellant for the biggest rocket flying
+today costs about as much as filling up a mid-size cargo ship. It's the airframe,
+engines, and avionics that end up on the ocean floor.</p>
+
+<p><strong>Starship</strong> is SpaceX's attempt to close that loop completely: a rocket
+in which <em>both</em> stages fly home, get caught out of the air by the launch tower,
+and fly again — ideally within hours. Chasing that one goal forces a cascade of unusual
+decisions: a hull made of stainless steel instead of carbon fiber, engines running on
+methane instead of kerosene, a returning ship that falls broadside like a skydiver, and
+a plan that treats orbital refueling the way aviation treats mid-air refueling.</p>
+
+<p>This essay walks through the whole machine, decision by decision. The figures are
+interactive — drag them, scrub them, break engines in them. We'll start with what the
+vehicle <em>is</em>, then work out <em>why</em> it is that way, follow it through a
+full flight, and finish with how it stacks up against every other heavy rocket ever
+flown. Where something isn't public, I'll say so and make a clearly-labeled, physics-grounded
+guess rather than silently inventing a number.</p>
+</div>
+
+<figure class="w" id="w-hero">
+  <div class="panel">
+    <canvas class="grab" height="520"></canvas>
+    <div class="hint">drag to rotate</div>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>The full stack: Super Heavy booster below, Starship (“the Ship”) above —
+  about 123&nbsp;m of stainless steel. Drag to rotate; use the slider to pull the two
+  stages apart and see the hot-staging ring between them.</figcaption>
+</figure>
+
+<div class="col">
+<nav class="toc" aria-label="Contents">
+  <a href="#sec-tour">A tour of the vehicle</a>
+  <a href="#sec-eq">The tyranny of the rocket equation</a>
+  <a href="#sec-steel">Why stainless steel</a>
+  <a href="#sec-raptor">Raptor: the engine problem</a>
+  <a href="#sec-ascent">The way up</a>
+  <a href="#sec-catch">Catching a 20-story building</a>
+  <a href="#sec-flop">The belly flop</a>
+  <a href="#sec-refill">Orbital refilling &amp; missions</a>
+  <a href="#sec-cost">What it costs</a>
+  <a href="#sec-compare">Starship among its peers</a>
+  <a href="#sec-verdict">Pros, cons, open questions</a>
+</nav>
+</div>
+<div class="col">
+<h2 id="sec-tour">A tour of the vehicle</h2>
+
+<p>Before any of the design decisions make sense, we need a feel for the sheer scale of
+the thing. Starship stands about <strong>123 meters</strong> tall and <strong>9 meters</strong>
+wide — taller than Saturn V, taller than the Statue of Liberty including its pedestal.
+At liftoff it weighs roughly 5,000 tonnes and its 33 first-stage engines produce about
+<strong>75&nbsp;meganewtons</strong> of thrust: twice Saturn V, and more than every airliner
+taking off from Heathrow in a day, combined, firing at once.</p>
+
+<p>Numbers that large stop meaning anything, so here is the modern heavy-lift family
+side by side. Drag to walk around them; hover or tap a rocket for its story.</p>
+</div>
+
+<figure class="w" id="w-lineup">
+  <div class="panel">
+    <canvas class="grab" height="440"></canvas>
+    <div class="hint">drag to rotate · hover a rocket</div>
+  </div>
+  <div class="infocard" aria-live="polite"></div>
+  <figcaption>Every super-heavy rocket humanity has built, to scale. The dashed circle
+  magnifies a 1.8&nbsp;m human twenty times just so you can find them.</figcaption>
+</figure>
+
+<div class="col">
+<p>Structurally, Starship is refreshingly simple — closer to a grain silo than to the
+Space Shuttle. Both stages are stacks of rolled stainless-steel rings, welded ring on
+ring, with three dome bulkheads dividing each stage into two propellant tanks. The
+bottom tank in each stage holds liquid oxygen (it's the denser fluid, and keeping the
+heavy tank low helps the vehicle balance); the top tank holds liquid methane. Because
+the methane tank sits above the oxygen tank, a large pipe — the
+<em>downcomer</em> — runs straight through the middle of the oxygen tank to feed
+methane to the engines.</p>
+
+<p>Use the slider below to peel the hull open, and click the labels to find each part.</p>
+</div>
+
+<figure class="w" id="w-cutaway">
+  <div class="panel lblbox">
+    <canvas class="grab" height="560"></canvas>
+    <div class="hint">drag to rotate</div>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Anatomy of the stack. Nearly everything is tank: propellant is about 95%
+  of the wet mass of each stage.</figcaption>
+</figure>
+
+<div class="col">
+<p>A few details worth lingering on, because each one will matter later:</p>
+
+<p><strong>The header tanks.</strong> Buried in the Ship's nose and inside the main
+tanks are two small spherical tanks holding the landing propellant. During reentry the
+main tanks are nearly empty and their leftover fuel sloshes and boils; engines cannot
+drink from them reliably. The header tanks keep a few tonnes of settled, chilled
+propellant safe for the final flip-and-burn. Storing some of it in the nose also moves
+the empty Ship's balance point forward, which it needs to fall belly-first — one tank,
+two jobs.</p>
+
+<p><strong>The hot-staging ring.</strong> The vented collar at the top of the booster
+exists so the Ship can light its engines <em>while still attached</em>, blasting exhaust
+sideways through the vents. We'll see why in the flight section.</p>
+
+<p><strong>The grid fins.</strong> The booster's four steel waffles near the top are its
+steering surfaces for the trip home. Unlike Falcon 9's, they don't fold — a folding
+mechanism is mass and a failure mode, and the booster is coming back to a tower that
+doesn't care about a little extra drag on ascent.</p>
+
+<div class="guess"><span class="tag">Grounded guess</span> SpaceX has never published an
+exact parts-level mass budget. Where this essay uses masses — like the Ship's ~120&nbsp;t
+dry mass or the booster's ~3,400&nbsp;t of propellant — they are consensus estimates from
+public statements, FCC/FAA filings, and observed flight telemetry, good to maybe ±15%.</div>
+</div>
+<div class="col">
+<h2 id="sec-eq">The tyranny of the rocket equation</h2>
+
+<p>Why is Starship so big? And why did nobody build a fully reusable rocket in the
+sixty-plus years before it? Both answers live in one short formula, and it's worth
+feeling it in your hands before we go further.</p>
+
+<p>A rocket speeds up by throwing mass backwards. How much total speed change
+(<em>delta-v</em>, Δv) it can manage depends on only two things: how fast the engine
+throws propellant out the back (exhaust velocity, set by the engine and fuel), and
+what <em>fraction</em> of the vehicle is propellant. Tsiolkovsky wrote it down in 1903:</p>
+
+<p style="text-align:center; font-family:var(--mono); font-size:1.05rem;">
+Δv&nbsp;=&nbsp;v<sub>e</sub>&nbsp;·&nbsp;ln(&nbsp;m<sub>full</sub>&nbsp;/&nbsp;m<sub>empty</sub>&nbsp;)</p>
+
+<p>The logarithm is the villain of this story. Reaching low Earth orbit takes about
+<strong>9.4&nbsp;km/s</strong> of delta-v (orbital speed is 7.8; the rest is lost to gravity
+and drag on the way up). With the best chemical engines ever built, the logarithm says
+your rocket must be roughly 90% propellant — leaving about 10% for <em>everything
+else</em>: tanks, engines, plumbing, and whatever you actually wanted to deliver. Try
+it yourself:</p>
+</div>
+
+<figure class="w" id="w-eq">
+  <div class="panel">
+    <canvas height="360"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>The rocket-equation playground. The stacked bar is your rocket; the gauge
+  is how far it gets. Now switch on the reuse hardware and watch your payload evaporate.</figcaption>
+</figure>
+
+<div class="col">
+<p>Play with the toggles above and a brutal trade appears. Every kilogram of
+reusability hardware — landing propellant, header tanks, flaps, heat-shield tiles,
+grid fins — is a kilogram subtracted <em>directly</em> from payload, because the
+equation doesn't care whether the mass riding to orbit is a satellite or a flap.
+On a small rocket, the fixed cost of that hardware eats the entire payload: this is
+why nobody made a reusable <em>small</em> orbital rocket. The Space Shuttle carried its
+reuse hardware too, but threw away its huge tank and refurbished the rest for months.</p>
+
+<p>Starship's answer is blunt: <strong>make the rocket so large that the reuse
+hardware becomes a rounding error</strong>. The flaps, tiles, and landing propellant
+cost the Ship perhaps 40–60 tonnes of theoretical payload — and it still delivers
+100+ tonnes. Scale is not a stunt; it is the enabling technology. It also explains the
+two-stage split: a single-stage vehicle carrying all that delta-v alone would have
+essentially nothing left over (drag the "single stage" preset to see it fail).</p>
+
+<p>Everything else in this essay — the steel, the engine, the belly flop — is a fight
+to claw back percentage points from that logarithm.</p>
+</div>
+<div class="col">
+<h2 id="sec-steel">Why stainless steel</h2>
+
+<p>In 2018, SpaceX did something that made most of the aerospace industry wince: it
+scrapped a carbon-fiber tooling program it had already spent hundreds of millions of
+dollars on, and switched Starship's hull to <strong>301-series stainless steel</strong> —
+the stuff of kitchen sinks and railroad tank cars, at roughly $3 per kilogram versus
+$130+ for aerospace carbon fiber composite.</p>
+
+<p>On paper this looks like a mistake. At room temperature, aluminum-lithium alloys
+and carbon fiber both beat steel handily on strength <em>per kilogram</em>, which is
+the number rockets normally live and die by. But a reusable rocket doesn't live at
+room temperature. It lives at two extremes — and steel wins both:</p>
+</div>
+
+<figure class="w" id="w-steel">
+  <div class="panel">
+    <canvas height="380"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Usable strength-to-weight across the temperatures a reusable hull actually
+  sees. Drag the slider from cryogenic tanking to reentry heat. Curves are representative,
+  drawn from published materials data.</figcaption>
+</figure>
+
+<div class="col">
+<p><strong>Cold:</strong> at −180&nbsp;°C, when the tanks are full of cryogenic propellant,
+301 stainless does something lovely: it gets <em>stronger</em> — its usable strength rises
+by half again — while composites' resins grow brittle and microcrack. The tank walls are
+sized for exactly this moment, so steel's cryogenic bonus is free structural mass.</p>
+
+<p><strong>Hot:</strong> during reentry, aluminum turns to butter above ~150&nbsp;°C and
+composite resins fail not far beyond, so an aluminum or composite ship must hide
+entirely behind heavy thermal protection. Steel shrugs until ~800–900&nbsp;°C. That means
+the leeward side of Starship — the side facing away from the hypersonic airflow — needs
+<em>no heat shield at all</em>: bare, shiny metal. Only the windward belly gets ceramic
+tiles, and those tiles can be thinner because the wall behind them tolerates far more
+heat soaking through. The heavy shield shrinks because the structure underneath is brave.</p>
+
+<p>Then there's the unglamorous decider. Steel is weldable outdoors, in a tent, in
+coastal Texas humidity, by the kind of workforce that builds water towers — and repaired
+the same way. A dinged composite hull is a laboratory investigation; a dinged steel ring
+is Tuesday. For a program whose strategy is <em>build many, fly often, crash some, learn
+fast</em>, manufacturability is not a side benefit. It is the benefit. The Soviet N1's
+engineers never got to test their full first stage on the ground; SpaceX's answer to that
+failure mode is to make vehicles cheap enough to test to destruction — which only steel
+allows.</p>
+
+<div class="note">The cost shows up in the ledger as dry mass: steel walls are heavier at
+room temperature than the composite equivalent, and Starship's dry mass has crept up
+through development. SpaceX is betting the manufacturing speed, thermal margins, and
+thinner heat shield more than pay it back. The bet is plausible but, honestly, still
+being settled in flight test.</div>
+</div>
+<div class="col">
+<h2 id="sec-raptor">Raptor: the engine problem</h2>
+
+<p>A fully reusable rocket needs an engine that is simultaneously very efficient (the
+logarithm again), very powerful for its size (33 of them must fit under a 9&nbsp;m hull),
+gentle on itself (it must fly dozens of times without an overhaul), and cheap (SpaceX
+wants to build one <em>per day</em>). No engine in history had all four. Raptor is the
+attempt, and its two defining choices are the fuel it burns and the way it burns it.</p>
+
+<h3>Choice one: methane</h3>
+
+<p>Rocket fuel is a three-way trade. Kerosene (RP-1) is dense and easy but filthy;
+hydrogen is supremely efficient but absurdly fluffy and hard to handle; methane sits
+in between — and the in-between turns out to be exactly where a reusable Mars rocket
+wants to live:</p>
+</div>
+
+<figure class="w" id="w-prop">
+  <div class="panel">
+    <canvas height="360"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>The three main pump-fed fuels, each burned with liquid oxygen. Toggle the
+  lenses to see why the “boring middle option” wins for a reusable Mars vehicle.</figcaption>
+</figure>
+
+<div class="col">
+<p>Three properties do the deciding. First, <strong>coking</strong>: kerosene is a soup
+of long molecules that crack into soot inside hot engine passages — fine if you fly once,
+poison for an engine that must run daily without cleaning. Methane, one carbon atom,
+burns essentially clean. Second, <strong>temperature compatibility</strong>: liquid
+methane (−162&nbsp;°C) and liquid oxygen (−183&nbsp;°C) are near-neighbors, so the tanks can
+share a lightweight common dome and even a common insulation strategy; hydrogen
+(−253&nbsp;°C) freezes the oxygen next door and leaks through solid metal. Third —
+the long game — <strong>you can make methane on Mars</strong>. The Sabatier reaction,
+chemistry known since the 1890s, turns Martian CO₂ plus water ice into CH₄ and O₂ with
+nothing but energy. A kerosene rocket on Mars is a monument; a methane rocket is a
+round-trip ticket.</p>
+
+<h3>Choice two: burn everything, twice</h3>
+
+<p>The second decision is stranger and prouder: Raptor is the first engine ever flown
+using <strong>full-flow staged combustion</strong> — a cycle sketched in textbooks for
+sixty years and abandoned by two superpowers as too hard (the Soviet RD-270 and the
+US IPD demonstrator never flew).</p>
+
+<p>The problem it solves: every big engine needs turbopumps, and the turbines that spin
+them need hot gas. Where do you get it, and where does it go afterward?</p>
+</div>
+
+<figure class="w" id="w-cycles">
+  <div class="panel">
+    <canvas height="440"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Three ways to power a turbopump. Watch the animated flow: in a gas
+  generator, the turbine exhaust (gray) is thrown overboard. Full-flow sends every
+  gram through the chamber — and both turbines run cool.</figcaption>
+</figure>
+
+<div class="col">
+<p>In the classic <strong>gas-generator</strong> cycle (Merlin, the F-1), a small burner
+drives the turbine and dumps its sooty exhaust overboard — simple, but a few percent of
+your propellant does no pushing. <strong>Oxygen-rich staged combustion</strong> (the
+Soviet RD-180 masterpiece) routes the turbine gas into the chamber so nothing is wasted,
+but one turbine must now swallow all the pump power, running scorching hot and, worse,
+in pure hot oxygen — which burns metal like a cutting torch. The Soviets solved that
+with heroic metallurgy.</p>
+
+<p><strong>Full-flow</strong> splits the job in two: an oxygen-rich preburner drives the
+oxygen pump, a fuel-rich preburner drives the methane pump, and <em>all</em> propellant
+passes through a preburner before the chamber. Two turbines sharing the work means each
+runs hundreds of degrees cooler — which is precisely the reusability currency Raptor
+needs: turbine temperature is what kills engine life. And because propellant arrives in
+the chamber already hot and gaseous, it mixes and burns more completely, letting Raptor
+sustain the highest chamber pressure ever flown — about 300&nbsp;bar, with Raptor&nbsp;3
+targeting ~350. High pressure is how you get huge thrust from a small nozzle, which is
+how 33 engines fit under one hull.</p>
+
+<div class="guess"><span class="tag">Grounded guess</span> SpaceX has published thrust,
+pressure, and Isp figures but almost nothing about Raptor's internal temperatures or
+turbine life. The claim that full-flow buys engine life follows from first principles
+(lower turbine inlet temperature, gas-gas injection, no coking) and is the consensus
+engineering read — but actual Raptor lifetime numbers between overhauls are not public.</div>
+
+<h3>Thirty-three engines</h3>
+
+<p>Why so many? Partly because Raptor is sized for the Ship (where three lift a nearly
+empty vehicle), partly manufacturing: one engine built by the thousand is cheaper per
+newton than a hand-built monster like the F-1. But mostly it buys <strong>engine-out
+tolerance</strong>: with 33, losing one costs 3% of thrust; several flights have lost
+engines and flown on. It also gives fine-grained steering — only the inner 13 gimbal.
+The price is plumbing complexity and the risk of one failure damaging neighbors, the
+problem that killed the N1. Try both below: drag to steer, click engines to fail them.</p>
+</div>
+
+<figure class="w" id="w-engines">
+  <div class="panel">
+    <canvas height="440"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Looking up at the booster's tail. The inner 13 engines gimbal to steer
+  (drag anywhere); the outer 20 are fixed. Click engines to fail them and watch the
+  vehicle compensate — up to a point.</figcaption>
+</figure>
+<div class="col">
+<h2 id="sec-ascent">The way up</h2>
+
+<p>A Starship launch compresses an enormous amount of choreography into about seven
+minutes. Scrub through the timeline below — the story continues underneath.</p>
+</div>
+
+<figure class="w" id="w-ascent">
+  <div class="panel">
+    <canvas height="430"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>The first eight minutes, drawn to scale in altitude and downrange
+  distance. Scrub or press play; the captions call out each event. Figures are
+  representative of the flown test-flight profiles.</figcaption>
+</figure>
+
+<div class="col">
+<p>A few moments deserve slow motion.</p>
+
+<p><strong>Liftoff (T+0).</strong> The pad itself is a design decision. Starship has no
+flame trench; instead a water-cooled steel plate — the “deluge” — fires a curtain of
+water upward into the exhaust to keep 75&nbsp;MN of plume from excavating the pad (the
+very first flight, flown before the plate was ready, dug a crater and threw concrete
+hundreds of meters — a lesson written in rebar). The tower's arms simply let go; the
+booster climbs past the tower it will land on an hour of its life later.</p>
+
+<p><strong>Max&nbsp;q (~T+1:05).</strong> Maximum aerodynamic pressure, the moment the
+atmosphere pushes hardest on the hull. Every rocket throttles down slightly to survive
+it; a 9&nbsp;m steel cylinder gets through mostly on being a 9&nbsp;m steel cylinder.</p>
+
+<p><strong>Hot staging (~T+2:40).</strong> Traditional staging is polite: the first
+stage shuts down, springs push the stages apart, then the second stage lights. But for
+the few seconds in between nothing is thrusting, and the whole stack coasts —
+losing speed to gravity — while the second stage's propellant floats weightless off the
+bottom of its tanks. Starship instead lights the Ship's engines <em>while still bolted
+to the booster</em>, exhaust screaming out through the vented ring you saw in the
+cutaway. The blast physically pushes the stages apart, propellant never goes
+weightless, and no coasting time is wasted; the maneuver bought roughly ten tonnes of
+payload when it was introduced on the second test flight. The cost: the booster's top
+gets torched every flight, which is why the ring is a beefy, replaceable-looking collar
+— and the booster is left tumbling, which it must correct within seconds.</p>
+
+<p><strong>MECO and the flip.</strong> The booster separates at only ~1.6&nbsp;km/s —
+deliberately slow compared to an expendable first stage. Every extra m/s at staging is
+an extra m/s the booster must cancel to come home. Immediately after separation it
+flips end-over-end, relights its middle 13 engines, and performs the
+<em>boostback burn</em>, reversing its horizontal velocity so its ballistic arc bends
+back toward the launch site. Then it falls.</p>
+</div>
+
+<div class="col">
+<h2 id="sec-catch">Catching a 20-story building</h2>
+
+<p>Falcon 9 taught the world that boosters can land on legs. Starship's booster has no
+legs. Legs are mass carried to orbit velocity and back, they need shock absorbers sized
+for a bad day, and after landing, a crane must lift the rocket back onto the pad —
+hours or days of handling. SpaceX's answer: delete the legs, and teach the
+<em>launch tower</em> to catch the rocket out of the air on two swinging steel arms.
+The booster hangs from small hardpoints under its grid fins; the arms carry the load;
+and the vehicle is already at the pad, ready to be set back down on the mount and
+refueled. Landing gear became ground equipment — mass that flies became mass that
+stays home.</p>
+</div>
+
+<figure class="w" id="w-catch">
+  <div class="panel">
+    <canvas class="grab" height="520"></canvas>
+    <div class="hint">drag to rotate</div>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>The catch, first performed in October 2024. Scrub the descent: 13 engines
+  brake the fall, then the center 3 steer the final glide-slope into the arms. Drag to
+  view from any side.</figcaption>
+</figure>
+
+<div class="col">
+<p>The physics is a inverted version of an ordinary landing. The booster arrives
+falling at over 1,000&nbsp;km/h, guided only by its grid fins — steel lattices that work
+like venetian-blind wings, effective across a huge speed range and nearly immune to
+stall. Thirteen engines light for the braking burn, then shut down in rings until just
+three remain for the final vertical crawl. The last seconds are flown to a tolerance of
+centimeters: the booster slides sideways between the open arms, which close as it
+settles, rails meeting the hardpoints under the grid fins. If anything looks wrong
+during the approach, the booster simply aims offshore instead — the tower is never
+downrange of a vehicle that hasn't already proven it's healthy that day.</p>
+
+<div class="note">Anyone can watch the tolerance stack-up: the arms' capture rails are a
+few meters long, and the booster must arrive within that box, upright, at near-zero
+velocity, with engines still burning. That it has worked repeatedly on early attempts is
+the strongest public evidence that the whole rapid-reuse concept is sound.</div>
+</div>
+<div class="col">
+<h2 id="sec-flop">The belly flop</h2>
+
+<p>The Ship's return is the strangest part of the whole architecture, and the easiest
+to misunderstand. It comes home from orbit carrying enormous energy — about
+27,000&nbsp;km/h — and essentially no propellant. Killing that speed with engines would
+take nearly as much fuel as getting to orbit did. So, like every capsule and shuttle
+before it, Starship pays with <em>drag</em>: it uses the atmosphere as the brake.</p>
+
+<p>But unlike a capsule, it must be flyable, reusable, and land propulsively. That
+chain of requirements produces the signature maneuver: the Ship falls
+<strong>broadside</strong>, belly-first, like a skydiver spread flat against the wind.
+Falling sideways maximizes its area, which raises drag, which means it decelerates
+higher in the atmosphere where the air is thin — and peak heating drops accordingly.
+The same trick, pushed further than any vehicle before it.</p>
+
+<p>Presenting the belly to a 27,000&nbsp;km/h wind means the belly takes the heat. Drag
+the angle-of-attack slider below and watch where the energy goes:</p>
+</div>
+
+<figure class="w" id="w-heat">
+  <div class="panel">
+    <canvas class="grab" height="420"></canvas>
+    <div class="hint">drag to rotate</div>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Reentry heating painted on the hull. Nose-first concentrates brutal heat
+  on a small area; belly-first spreads a milder load across the tiles. The leeward side
+  stays cool enough for bare steel.</figcaption>
+</figure>
+
+<div class="col">
+<p>The windward belly wears roughly <strong>18,000 black hexagonal ceramic tiles</strong>,
+mechanically pinned to the steel rather than glued like the Shuttle's were (pins allow
+thermal movement and quick replacement — a glued Shuttle tile was a multi-day repair; a
+pinned Starship tile is minutes). Hexagons leave no straight channel for hot plasma to
+race along a gap. Newer ships add a backup ablative layer underneath, and flown ships
+have repeatedly returned with tiles missing to map, deliberately, how much loss is
+survivable. The tiles remain the least-proven part of the whole design: nobody has yet
+re-flown a heat shield of this size without refurbishment — the exact trap that made
+the Shuttle expensive. This is the program's hardest open problem.</p>
+
+<p>A falling broadside cylinder, though, is not naturally stable — it wants to tumble.
+The four flaps exist to prevent that. They are not wings; they generate almost no lift.
+They are <em>air brakes at the corners of a skydiver's body</em>: tilt a flap into the
+wind and its corner of the ship gets pushed up; feather it and that corner falls. Fly
+them differentially, dozens of times per second, and the tumble becomes a controlled
+glide. You can try it yourself — first with the computer flying, then with your own
+hands on the flaps:</p>
+</div>
+
+<figure class="w" id="w-flop">
+  <div class="panel">
+    <canvas height="480"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>A physics toy of the terminal-velocity belly flop. In manual mode, use the
+  front/rear flap sliders (or A/Z and K/M keys) to hold the ship level — it is genuinely
+  hard. Then press <b>Flip &amp; land</b> to fly the final maneuver.</figcaption>
+</figure>
+
+<div class="col">
+<p>The finale is the <strong>flip-and-burn</strong>. A few hundred meters up, still
+falling at ~250&nbsp;km/h, the Ship lights engines while horizontal, gimbals them hard
+over, and swings itself upright in about two seconds — drinking from the header tanks,
+since the main tanks' dregs are floating uselessly. It settles the last meters on
+engine thrust exactly like a Falcon 9, and, in the operational plan, into the same
+kind of tower-arm catch as the booster (first demonstrated with the booster; the Ship's
+catch is next on the flight-test agenda). The maneuver looks theatrical, but it's the
+cheapest possible answer: the atmosphere did 99.9% of the braking for free, and the
+engines pay only for the last two seconds.</p>
+
+<div class="guess"><span class="tag">Grounded guess</span> The flap-control simulation
+above uses plausible aerodynamic coefficients, not SpaceX's real ones (which are
+proprietary and derived from CFD plus flight data). The dynamics — differential drag
+control of an unstable falling body — are faithful in character, and the real control
+problem is harder: three axes, shifting center of mass, and supersonic transitions.</div>
+</div>
+<div class="col">
+<h2 id="sec-refill">Orbital refilling, and what Starship is actually for</h2>
+
+<p>Here is Starship's dirty secret, and also its master plan: <strong>a fully-fueled
+Starship that has just reached orbit is nearly empty.</strong> Reaching orbit consumes
+almost all 1,500 tonnes of the Ship's propellant. It arrives in low Earth orbit with
+impressive cargo but fumes in the tanks — it can't go to the Moon, it can't go to Mars,
+it can barely raise its own orbit.</p>
+
+<p>The traditional fix is to make the payload tiny and add throwaway stages: Apollo
+sent 45&nbsp;t toward the Moon by expending a 3,000&nbsp;t rocket. Starship's fix is aviation's
+fix: <strong>refuel at altitude</strong>. Launch the mission ship, then launch tanker
+Starships — same vehicle, tanks where cargo would be — to the same orbit, dock tail-to-tail,
+and transfer propellant by gently thrusting so the fluid settles. Each tanker delivers
+roughly 100–150&nbsp;t; filling a deep-space mission takes around ten tanker flights. Absurd
+by the standards of expendable rockets — routine if a launch costs what a flight of a
+reused vehicle costs. The entire architecture stands or falls on that "if".</p>
+
+<p>The payoff is what it does to the map. Pick a destination and slide the tanker count:</p>
+</div>
+
+<figure class="w" id="w-refill">
+  <div class="panel">
+    <canvas height="430"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Payload delivered vs. tanker flights, from the rocket equation with
+  consensus mass estimates. Without refilling, deep space is out of reach; with a full
+  load, the same ship lands ~100&nbsp;t on the Moon or Mars.</figcaption>
+</figure>
+
+<div class="col">
+<p>With that key in hand, the missions on the books make sense:</p>
+
+<p><strong>Starlink (now).</strong> The routine cargo run and the money printer. A
+dispenser in the payload bay deals out flat-packed satellites through a slot like a
+Pez dispenser — no fairing to shed, since the whole nose comes home. Starship exists
+in large part because Starlink's economics demand tonnage to orbit at a price no
+expendable rocket can touch; each generation of satellite is sized to Starship's bay.</p>
+
+<p><strong>Artemis (contracted).</strong> NASA has bought a modified Ship — no flaps, no
+tiles, white paint, landing legs, an elevator — as the <em>Human Landing System</em>
+that carries astronauts from lunar orbit down to the surface and back. One HLS lunar
+trip requires the full refilling ballet first, which is why the orbital
+propellant-transfer demonstration is the single most schedule-critical test in
+American spaceflight right now.</p>
+
+<p><strong>Mars (the point).</strong> Every decision in this essay — methane for ISRU,
+steel for repairability, refilling for the departure burn, aerodynamic entry that works
+in any atmosphere — was made looking at Mars. The plan: send uncrewed ships each
+26-month transfer window, manufacture return propellant from Martian CO₂ and ice, and
+scale up. Whatever one thinks of the timelines (SpaceX's public dates have always been
+aspirational), the vehicle is coherently designed for that mission in a way no other
+flying hardware is.</p>
+</div>
+
+<div class="col">
+<h2 id="sec-cost">What it costs</h2>
+
+<p>Cost-per-kilogram is the number the whole program is aimed at, so it deserves an
+honest chart. Historical vehicles are known; Starship's future is a slider, because it
+depends entirely on how often each vehicle re-flies and how little refurbishment it
+needs. Set your own assumptions:</p>
+</div>
+
+<figure class="w" id="w-cost">
+  <div class="panel">
+    <canvas height="420"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Launch cost per kilogram to low Earth orbit, log scale, rough 2024
+  dollars. Even Starship's pessimistic corner undercuts everything flying; the
+  optimistic corner changes what "space industry" means.</figcaption>
+</figure>
+
+<div class="col">
+<p>Two honest caveats. First, these are <em>costs</em>, not prices — SpaceX will charge
+what the market bears, as it does with Falcon 9. Second, cheap kilograms are only useful
+if demand exists for hundreds of tonnes a year; today that demand is mostly Starlink,
+i.e., SpaceX selling launch to itself. The bet is that supply creates demand, the way
+cheap computing did. Sixty years of $10,000/kg never got the chance to test it.</p>
+</div>
+<div class="col">
+<h2 id="sec-compare">Starship among its peers</h2>
+
+<p>How does it compare, spec for spec, against everything in its class — flown and
+flying?</p>
+
+<div class="tablewrap">
+<table class="cmp">
+  <thead><tr>
+    <th>Vehicle</th><th>First flight</th><th>Height</th><th>LEO payload</th>
+    <th>Reuse</th><th>Est. cost/launch</th><th>Status</th>
+  </tr></thead>
+  <tbody>
+    <tr><td>Starship V2</td><td>2023 (V1)</td><td>123 m</td><td>~100 t (reusable)*</td>
+      <td>Full (both stages)</td><td>~$90M now → &lt;$10M goal</td><td>Flight test</td></tr>
+    <tr><td>Saturn V</td><td>1967</td><td>111 m</td><td>140 t</td>
+      <td>None</td><td>~$1.5B (2024$)</td><td>Retired 1973</td></tr>
+    <tr><td>N1</td><td>1969</td><td>105 m</td><td>95 t (design)</td>
+      <td>None</td><td>—</td><td>4 flights, 4 failures</td></tr>
+    <tr><td>Space Shuttle</td><td>1981</td><td>56 m</td><td>27.5 t + orbiter</td>
+      <td>Partial, heavy refurb</td><td>~$1.6B (2024$)</td><td>Retired 2011</td></tr>
+    <tr><td>SLS Block 1</td><td>2022</td><td>98 m</td><td>95 t</td>
+      <td>None</td><td>~$2–4B</td><td>Flying (rarely)</td></tr>
+    <tr><td>Falcon Heavy</td><td>2018</td><td>70 m</td><td>63.8 t (expendable)</td>
+      <td>Boosters only</td><td>~$97–150M</td><td>Flying</td></tr>
+    <tr><td>New Glenn</td><td>2025</td><td>98 m</td><td>~45 t</td>
+      <td>First stage</td><td>~$70–100M est.</td><td>Flying</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p class="note" style="margin-top:-0.5rem">*Starship's flown test payloads have been
+below the ~100&nbsp;t target while V2 worked through development; V3 targets 200&nbsp;t.
+Payloads are not directly comparable: Starship's figure is <em>with</em> full reuse —
+expended, it would exceed Saturn V.</p>
+
+<p>The comparison that matters most isn't in the table. Saturn V and SLS are
+<em>artifacts</em>: exquisite, low-rate, hand-finished. Starship is designed as a
+<em>product line</em> — the factory next to the launch site is the actual invention,
+producing vehicles faster than they can be flown. Judging Starship by any single
+airframe misses the point in the same way judging the Model T by one car would have.</p>
+
+<h2 id="sec-verdict">Pros, cons, and open questions</h2>
+
+<div class="pcgrid">
+  <div class="pc good"><h4>What's genuinely great</h4><ul>
+    <li><b>Full reusability</b> of both stages — the only vehicle ever designed for it, and the booster half is already demonstrated.</li>
+    <li><b>Order-of-magnitude cost potential</b>, even under pessimistic assumptions.</li>
+    <li><b>Raptor</b>: first-ever full-flow staged combustion in flight; highest chamber pressure; built at automobile-like rates.</li>
+    <li><b>Manufacturability</b>: steel + factory + test-to-destruction iteration produces a vehicle every few weeks.</li>
+    <li><b>Coherence</b>: fuel, structure, entry mode, and refilling all serve one Mars-shaped requirement set.</li>
+  </ul></div>
+  <div class="pc bad"><h4>What's genuinely hard</h4><ul>
+    <li><b>The heat shield</b>: no one has re-flown tiles without refurbishment; this decides whether "rapid" reuse is real.</li>
+    <li><b>Refilling dependence</b>: one lunar landing needs ~10 flawless launches; the architecture has no cheap fallback.</li>
+    <li><b>No crew escape</b>: unlike every crewed capsule, an ascent failure is unsurvivable — safety must come from flight rate, like airliners. That requires hundreds of flights to prove.</li>
+    <li><b>Dry-mass creep</b>: steel and reuse hardware have eaten into payload targets; V2 flew well below 100&nbsp;t.</li>
+    <li><b>Schedule optimism</b> as a company trait: every public date has slipped; planning around Starship means planning around that.</li>
+  </ul></div>
+  <div class="pc open"><h4>Open questions</h4><ul>
+    <li>Can a returned Ship re-fly in days rather than months?</li>
+    <li>Does cryogenic propellant transfer work efficiently at scale in microgravity?</li>
+    <li>How much boiloff will a propellant depot suffer while waiting for ten tankers?</li>
+    <li>Is there non-Starlink demand for 1,000+ tonnes to orbit per year?</li>
+    <li>Will regulators certify a no-escape-system vehicle for crew, and on what evidence?</li>
+  </ul></div>
+</div>
+
+<h2>Epilogue</h2>
+
+<p>The deepest thing about Starship isn't the size, the catch, or the belly flop. It's
+that the vehicle embodies a different <em>theory of engineering</em>: that the path to
+reliability runs through flight rate rather than analysis; that manufacturing is harder
+and more valuable than design; that you should build the machine that makes the machine.
+Saturn V asked "how do we make one perfect rocket?" Starship asks "how do we make
+rockets the way we make airplanes?" Whether it fully succeeds or not, every launch
+vehicle announced since 2019 — reusable, methane-burning, steel or not — is answering
+Starship's question. That is what it looks like when one design changes the industry's
+mind.</p>
+
+<p><em>Further reading: SpaceX's Starship page and flight-test recaps; NASA's Artemis HLS
+documentation; Everyday Astronaut's Raptor and hot-staging explainers; the NSF and Wikipedia
+flight-by-flight histories, which this essay's numbers cross-check against.</em></p>
+</div>
+
+<footer><div class="col">
+  Built as an interactive essay in the spirit of Bartosz Ciechanowski's work. All
+  figures are hand-coded canvas simulations; representative values, not engineering data.
+</div></footer>
+<script>
+"use strict";
+/* ============ core: theme, color, math ============ */
+const TAU = Math.PI*2;
+const clamp = (x,a,b)=>Math.min(b,Math.max(a,x));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const T = {}; // theme vars
+const themeListeners = [];
+function readTheme(){
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ['bg','fig','figline','card','ink','ink2','ink3','rule','accent',
+                   'accent-soft','lox','ch4','hot','steel','tile','good','bad','sky0','sky1'])
+    T[k.replace('-','')] = cs.getPropertyValue('--'+k).trim();
+  T.dark = (()=>{ const m = T.bg.match(/^#(..)(..)(..)/);
+    return m ? parseInt(m[1],16)+parseInt(m[2],16)+parseInt(m[3],16) < 380 : false; })();
+}
+readTheme();
+function onThemeChange(){ readTheme(); themeListeners.forEach(f=>f()); }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onThemeChange);
+new MutationObserver(onThemeChange).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const _rgbCache = {};
+function rgbOf(col){
+  if (_rgbCache[col]) return _rgbCache[col];
+  let r=128,g=128,b=128;
+  let m = col.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i);
+  if (m){ r=parseInt(m[1],16); g=parseInt(m[2],16); b=parseInt(m[3],16); }
+  else if ((m = col.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/))){
+    r=+m[1]; g=+m[2]; b=+m[3];
+  }
+  return _rgbCache[col] = [r,g,b];
+}
+// t in [0,1]: 0 = deep shade, 1 = highlight
+function shade(hex, t){
+  const [r,g,b] = rgbOf(hex);
+  let R,G,B;
+  if (t < 0.72){ const k = 0.35 + 0.65*(t/0.72); R=r*k; G=g*k; B=b*k; }
+  else { const k = (t-0.72)/0.28*0.35; R=r+(255-r)*k; G=g+(255-g)*k; B=b+(255-b)*k; }
+  return `rgb(${R|0},${G|0},${B|0})`;
+}
+function mix(hexA, hexB, t){
+  const a=rgbOf(hexA), b=rgbOf(hexB);
+  return `rgb(${lerp(a[0],b[0],t)|0},${lerp(a[1],b[1],t)|0},${lerp(a[2],b[2],t)|0})`;
+}
+const FSANS = (s,w)=>`${w||500} ${s}px "Avenir Next","Segoe UI",system-ui,sans-serif`;
+const FMONO = s=>`${s}px "SF Mono",ui-monospace,Menlo,monospace`;
+
+/* ============ 3D: meshes ============ */
+// mesh = { v:[[x,y,z],...], f:[{i:[...], c:'#hex', two?, alpha?, unlit?, id?}] }
+function revolve(profile, opt={}){
+  const seg = opt.seg||26, a0 = opt.a0??0, a1 = opt.a1??TAU;
+  const closed = Math.abs((a1-a0)-TAU) < 1e-6;
+  const C = closed ? seg : seg+1;
+  const v = [], f = [];
+  for (let i=0;i<profile.length;i++){
+    const [r,y] = profile[i];
+    for (let j=0;j<C;j++){
+      const a = a0 + (a1-a0)*j/seg;
+      v.push([r*Math.cos(a), y, r*Math.sin(a)]);
+    }
+  }
+  for (let i=0;i<profile.length-1;i++){
+    if (profile[i][0]<1e-6 && profile[i+1][0]<1e-6) continue;
+    for (let j=0;j<seg;j++){
+      const j2 = closed ? (j+1)%seg : j+1;
+      const aMid = a0 + (a1-a0)*(j+0.5)/seg;
+      const c = opt.colorFn ? opt.colorFn(aMid, i) : opt.c;
+      f.push({ i:[i*C+j, i*C+j2, (i+1)*C+j2, (i+1)*C+j], c, two:opt.two||!closed,
+               alpha:opt.alpha, unlit:opt.unlit, id:opt.id });
+    }
+  }
+  return {v,f};
+}
+function disc(r, y, opt={}){
+  const seg = opt.seg||26, v=[[0,y,0]], f=[];
+  for (let j=0;j<seg;j++){ const a=TAU*j/seg; v.push([r*Math.cos(a), y, r*Math.sin(a)]); }
+  for (let j=0;j<seg;j++)
+    f.push({i: opt.up ? [0, 1+(j+1)%seg, 1+j] : [0, 1+j, 1+(j+1)%seg],
+            c:opt.c, two:opt.two, alpha:opt.alpha, unlit:opt.unlit, id:opt.id});
+  return {v,f};
+}
+function boxMesh(sx, sy, sz, opt={}){
+  const x=sx/2, y=sy/2, z=sz/2;
+  const v=[[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z],[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]];
+  const idx=[[0,1,2,3],[5,4,7,6],[4,0,3,7],[1,5,6,2],[3,2,6,7],[4,5,1,0]];
+  return {v, f: idx.map(i=>({i, c:opt.c, alpha:opt.alpha, unlit:opt.unlit, id:opt.id}))};
+}
+function merge(...meshes){
+  const v=[], f=[];
+  for (const m of meshes){
+    const off = v.length;
+    for (const p of m.v) v.push(p);
+    for (const fa of m.f) f.push({...fa, i: fa.i.map(k=>k+off)});
+  }
+  return {v,f};
+}
+function tx(m, dx, dy, dz){ for (const p of m.v){ p[0]+=dx; p[1]+=dy; p[2]+=dz; } return m; }
+function rotY(m, a){ const c=Math.cos(a), s=Math.sin(a);
+  for (const p of m.v){ const x=p[0]*c+p[2]*s, z=-p[0]*s+p[2]*c; p[0]=x; p[2]=z; } return m; }
+function rotZ(m, a){ const c=Math.cos(a), s=Math.sin(a);
+  for (const p of m.v){ const x=p[0]*c-p[1]*s, y=p[0]*s+p[1]*c; p[0]=x; p[1]=y; } return m; }
+function rotXm(m, a){ const c=Math.cos(a), s=Math.sin(a);
+  for (const p of m.v){ const y=p[1]*c-p[2]*s, z=p[1]*s+p[2]*c; p[1]=y; p[2]=z; } return m; }
+function scaleM(m, k){ for (const p of m.v){ p[0]*=k; p[1]*=k; p[2]*=k; } return m; }
+
+/* ============ 3D: render ============ */
+const LIGHT = (()=>{ const l=[-0.42,0.62,0.66], n=Math.hypot(...l); return l.map(x=>x/n); })();
+// view: {yaw, pitch, zoom(px/unit), dist(units), ox, oy}
+let _rx=new Float64Array(1), _ry=new Float64Array(1), _rz=new Float64Array(1);
+function drawMeshes(ctx, view, meshes, opts={}){
+  // gather
+  let nv=0; for (const m of meshes) nv+=m.v.length;
+  if (_rx.length < nv){ _rx=new Float64Array(nv); _ry=new Float64Array(nv); _rz=new Float64Array(nv); }
+  const P = new Float64Array(nv*4);
+  const faces = [];
+  let off=0;
+  const cy=Math.cos(view.yaw), sy=Math.sin(view.yaw);
+  const cp=Math.cos(view.pitch), sp=Math.sin(view.pitch);
+  const D=view.dist, Z=view.zoom, OX=view.ox, OY=view.oy;
+  for (const m of meshes){
+    for (let k=0;k<m.v.length;k++){
+      const p=m.v[k];
+      const x1=p[0]*cy+p[2]*sy, z1=-p[0]*sy+p[2]*cy;
+      const y2=p[1]*cp - z1*sp, z2=p[1]*sp + z1*cp;
+      const kk=off+k;
+      _rx[kk]=x1; _ry[kk]=y2; _rz[kk]=z2;
+      const s = Z*D/(D - z2);
+      P[kk*2]=OX + x1*s; P[kk*2+1]=OY - y2*s;
+    }
+    for (const fa of m.f){
+      const i0=fa.i[0]+off, i1=fa.i[1]+off, i2=fa.i[2]+off;
+      const ax=_rx[i1]-_rx[i0], ay=_ry[i1]-_ry[i0], az=_rz[i1]-_rz[i0];
+      const bx=_rx[i2]-_rx[i0], by=_ry[i2]-_ry[i0], bz=_rz[i2]-_rz[i0];
+      let nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+      if (!fa.two && nz<=0) continue;
+      if (nz<0){ nx=-nx; ny=-ny; nz=-nz; }
+      const nl=Math.hypot(nx,ny,nz)||1;
+      const lam = clamp((nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2])/nl, -1, 1);
+      let zsum=0; for (const ii of fa.i) zsum+=_rz[ii+off];
+      faces.push({fa, off, z:zsum/fa.i.length, lam});
+    }
+    off += m.v.length;
+  }
+  faces.sort((a,b)=>a.z-b.z);
+  for (const {fa, off:o, lam} of faces){
+    const col = fa.unlit ? fa.c : shade(fa.c, clamp(0.18+0.68*Math.max(lam,0)+0.14*Math.max(-lam,0)*0.3,0,1));
+    ctx.beginPath();
+    ctx.moveTo(P[(fa.i[0]+o)*2], P[(fa.i[0]+o)*2+1]);
+    for (let k=1;k<fa.i.length;k++) ctx.lineTo(P[(fa.i[k]+o)*2], P[(fa.i[k]+o)*2+1]);
+    ctx.closePath();
+    ctx.globalAlpha = fa.alpha ?? 1;
+    ctx.fillStyle = col;
+    ctx.fill();
+    if ((fa.alpha??1) > 0.9){ ctx.strokeStyle = col; ctx.lineWidth = 0.8; ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  }
+}
+function projectPoint(view, p){
+  const cy=Math.cos(view.yaw), sy=Math.sin(view.yaw);
+  const cp=Math.cos(view.pitch), sp=Math.sin(view.pitch);
+  const x1=p[0]*cy+p[2]*sy, z1=-p[0]*sy+p[2]*cy;
+  const y2=p[1]*cp - z1*sp, z2=p[1]*sp + z1*cp;
+  const s = view.zoom*view.dist/(view.dist - z2);
+  return [view.ox + x1*s, view.oy - y2*s];
+}
+
+/* ============ widget harness ============ */
+const widgets = [];
+function widget(id, setup){
+  const fig = document.getElementById(id);
+  if (!fig) return;
+  const canvas = fig.querySelector('canvas');
+  const panel = fig.querySelector('.panel');
+  const ctl = fig.querySelector('.ctl');
+  const hint = fig.querySelector('.hint');
+  const cssH = +canvas.getAttribute('height') || 400;
+  const ctx = canvas.getContext('2d');
+  let W=0, H=cssH, raf=0, playing=false, lastT=0;
+  const api = {
+    canvas, ctx, ctl, fig, panel,
+    get W(){return W}, get H(){return H},
+    invalidate(){ if (!raf) raf = requestAnimationFrame(frame); },
+    startLoop(){ if (!playing){ playing=true; lastT=0; api.invalidate(); } },
+    stopLoop(){ playing=false; },
+    get playing(){ return playing; },
+    dismissHint(){ if (hint) hint.classList.add('off'); },
+  };
+  let drawFn = null, tickFn = null;
+  api.onDraw = f=>drawFn=f;
+  api.onTick = f=>tickFn=f;
+  function resize(){
+    const dpr = Math.min(devicePixelRatio||1, 2);
+    W = canvas.clientWidth || panel.clientWidth-30;
+    H = cssH;
+    canvas.style.height = cssH+'px';
+    canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    api.invalidate();
+  }
+  function frame(ts){
+    raf=0;
+    if (playing && tickFn){
+      const dt = lastT ? Math.min((ts-lastT)/1000, 0.05) : 0.016;
+      lastT = ts;
+      tickFn(dt);
+    }
+    ctx.clearRect(0,0,W,H);
+    if (drawFn) drawFn(ctx);
+    if (playing) raf = requestAnimationFrame(frame);
+  }
+  new ResizeObserver(resize).observe(canvas);
+  themeListeners.push(()=>api.invalidate());
+  widgets.push(api);
+  setup(api);
+  resize();
+  return api;
+}
+// drag-to-orbit helper
+function orbit(api, st, opt={}){
+  const c = api.canvas;
+  let dragging=false, px=0, py=0, moved=false;
+  c.addEventListener('pointerdown', e=>{
+    dragging=true; moved=false; px=e.clientX; py=e.clientY;
+    c.setPointerCapture(e.pointerId);
+    api.dismissHint();
+  });
+  c.addEventListener('pointermove', e=>{
+    if (!dragging) return;
+    const dx=e.clientX-px, dy=e.clientY-py;
+    if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+    moved=true;
+    px=e.clientX; py=e.clientY;
+    st.yaw += dx*0.008;
+    st.pitch = clamp(st.pitch + dy*0.006, opt.minPitch??-0.35, opt.maxPitch??1.1);
+    if (opt.onDrag) opt.onDrag();
+    api.invalidate();
+    e.preventDefault();
+  });
+  const up = e=>{ dragging=false; if (opt.onUp) opt.onUp(moved); };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+}
+
+/* ============ UI controls ============ */
+function uiSlider(parent, o){
+  const g = document.createElement('div'); g.className='group';
+  const lab = document.createElement('label'); lab.textContent = o.label;
+  const inp = document.createElement('input'); inp.type='range';
+  inp.min=o.min; inp.max=o.max; inp.step=o.step??1; inp.value=o.value;
+  const out = document.createElement('output');
+  const upd = ()=>{
+    const p = (inp.value-o.min)/(o.max-o.min)*100;
+    inp.style.setProperty('--p', p+'%');
+    out.textContent = o.fmt ? o.fmt(+inp.value) : inp.value;
+  };
+  inp.addEventListener('input', ()=>{ upd(); o.onInput && o.onInput(+inp.value); });
+  g.append(lab, inp, out); parent.appendChild(g); upd();
+  return { get value(){ return +inp.value; },
+           set(v){ inp.value=v; upd(); }, el:g, input:inp };
+}
+function uiSeg(parent, o){
+  const s = document.createElement('div'); s.className='seg';
+  if (o.label){ const lab=document.createElement('label'); lab.textContent=o.label;
+    const g=document.createElement('div'); g.className='group'; g.style.flex='0 1 auto';
+    g.append(lab, s); parent.appendChild(g);
+  } else parent.appendChild(s);
+  let val = o.value ?? o.options[0];
+  const btns = o.options.map(op=>{
+    const b=document.createElement('button');
+    b.textContent=op; b.setAttribute('aria-pressed', op===val);
+    b.addEventListener('click', ()=>{
+      val=op;
+      btns.forEach(x=>x.setAttribute('aria-pressed', x===b));
+      o.onChange && o.onChange(op);
+    });
+    s.appendChild(b); return b;
+  });
+  return { get value(){return val},
+    set(v){ val=v; btns.forEach((x,i)=>x.setAttribute('aria-pressed', o.options[i]===v)); } };
+}
+function uiBtn(parent, label, onClick, ghost){
+  const b=document.createElement('button');
+  b.className = ghost?'ghost':'act'; b.textContent=label;
+  b.addEventListener('click', onClick); parent.appendChild(b);
+  return b;
+}
+function uiReadout(parent, label){
+  const g=document.createElement('div'); g.className='group'; g.style.flex='0 1 auto'; g.style.minWidth='0';
+  const lab=document.createElement('label'); lab.textContent=label;
+  const out=document.createElement('output'); out.style.textAlign='left'; out.style.minWidth='7em';
+  g.append(lab,out); parent.appendChild(g);
+  return { set(v){ out.textContent=v; } };
+}
+/* small 2d helpers */
+function rr(ctx,x,y,w,h,r){
+  ctx.beginPath(); ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+</script>
+<script>
+"use strict";
+/* ============ vehicle geometry ============ */
+function prism(poly, th, c, opt={}){
+  const n = poly.length, v=[], f=[];
+  for (const p of poly) v.push([p[0], p[1],  th/2]);
+  for (const p of poly) v.push([p[0], p[1], -th/2]);
+  f.push({i: poly.map((_,k)=>k), c, two:true, id:opt.id});
+  f.push({i: poly.map((_,k)=>n + (n-1-k)), c, two:true, id:opt.id});
+  for (let k=0;k<n;k++){
+    const k2=(k+1)%n;
+    f.push({i:[k,k2,n+k2,n+k], c, two:true, id:opt.id});
+  }
+  return {v,f};
+}
+const SHIP_PROF = [[4.5,0],[4.5,29],[4.42,33],[4.15,37],[3.6,41],[2.85,44.5],[2.0,47.5],[1.15,50],[0.45,51.4],[0,52.2]];
+function shipRadiusAt(y){
+  for (let i=0;i<SHIP_PROF.length-1;i++){
+    const [r0,y0]=SHIP_PROF[i], [r1,y1]=SHIP_PROF[i+1];
+    if (y<=y1) return lerp(r0,r1,(y-y0)/(y1-y0||1));
+  }
+  return 0;
+}
+// Ship: origin at its base, +y up. Tiles centered on +z side.
+function shipMesh(o={}){
+  const seg=o.seg||40;
+  const steel=o.steel||T.steel, tileC=o.tileC||T.tile;
+  const parts=[];
+  const hull = revolve(SHIP_PROF, {seg, colorFn:(a,i)=>{
+    a=((a%TAU)+TAU)%TAU;
+    if (o.heatFn){ const h=o.heatFn(a, SHIP_PROF[i][1]); if (h) return h; }
+    return ((o.tiles??true) && a>0.10 && a<Math.PI-0.10 && SHIP_PROF[i][1]<50.5) ? tileC : steel;
+  }, id:o.id});
+  parts.push(hull);
+  if (o.flaps??true){
+    const dark = mix(tileC, steel, 0.25);
+    const aft = [[0,0],[3.4,0.9],[3.0,7.2],[0,10.6]];
+    const fore = [[0,0],[2.2,0.7],[1.9,4.3],[0,5.4]];
+    const mirror = p=>p.map(q=>[-q[0],q[1]]).reverse();
+    parts.push(tx(prism(aft, 0.55, dark, {id:'aflap'}), 4.35, 1.6, 0.55));
+    parts.push(tx(prism(mirror(aft), 0.55, dark, {id:'aflap'}), -4.35, 1.6, 0.55));
+    parts.push(tx(prism(fore, 0.45, dark, {id:'fflap'}), 2.62, 43.6, 0.30));
+    parts.push(tx(prism(mirror(fore), 0.45, dark, {id:'fflap'}), -2.62, 43.6, 0.30));
+  }
+  if (o.engines){
+    const bell = mix(steel, '#000000', 0.45);
+    for (let k=0;k<3;k++){
+      const a=TAU*k/3 + Math.PI/6;
+      parts.push(tx(revolve([[0.25,0.6],[0.62,-1.5]],{seg:10,c:bell,id:o.id}), 1.3*Math.cos(a), 0, 1.3*Math.sin(a)));
+    }
+    for (let k=0;k<3;k++){
+      const a=TAU*k/3 - Math.PI/6;
+      parts.push(tx(revolve([[0.4,0.6],[1.15,-2.2]],{seg:12,c:bell,id:o.id}), 2.9*Math.cos(a), 0, 2.9*Math.sin(a)));
+    }
+  }
+  if (o.plume){
+    const L = 10*o.plume;
+    parts.push(tx(revolve([[0.9,-1],[2.4,-1-L]],{seg:12,c:T.hot,alpha:0.4,unlit:true}),0,0,0));
+    parts.push(tx(revolve([[0.45,-1],[1.1,-1-L*0.7]],{seg:10,c:'#ffdf9e',alpha:0.75,unlit:true}),0,0,0));
+  }
+  return merge(...parts);
+}
+// Booster: origin at base, 71 m tall incl hot-stage ring.
+function boosterMesh(o={}){
+  const seg=o.seg||40;
+  const steel=o.steel||T.steel;
+  const dark = mix(T.tile, steel, 0.3);
+  const parts=[];
+  parts.push(revolve([[4.5,2],[4.5,66.5]],{seg,c:steel,id:o.id}));
+  parts.push(revolve([[4.5,0],[4.5,2]],{seg,c:dark,id:o.id}));
+  parts.push(revolve([[4.54,66.5],[4.54,69.5]],{seg, colorFn:a=>{
+    const k = Math.floor(((a%TAU)+TAU)%TAU/(TAU/seg));
+    return k%2 ? mix(dark,'#000000',0.4) : dark;
+  }, id:'ring'}));
+  parts.push(disc(4.54, 69.5, {seg, c:dark, up:true, id:'ring'}));
+  if (o.fins??true){
+    const finC = mix(steel,'#000000',0.22);
+    const finPoly = [[0,0],[2.5,0],[2.5,3.8],[0,3.8]];
+    for (let k=0;k<4;k++){
+      const fin = tx(prism(finPoly, 0.45, finC, {id:'fin'}), 4.4, 61.8, 0);
+      parts.push(rotY(fin, Math.PI/4 + k*Math.PI/2));
+    }
+  }
+  if (o.engines){
+    const bell = mix(steel,'#000000',0.45);
+    const eng = (r,n,a0)=>{ for (let k=0;k<n;k++){ const a=a0+TAU*k/n;
+      parts.push(tx(revolve([[0.28,0.6],[0.62,-1.6]],{seg:8,c:bell}), r*Math.cos(a), 0, r*Math.sin(a))); } };
+    eng(0.8,3,0); eng(2.3,8,0.2);
+  }
+  if (o.plume){
+    const L = o.plumeLen ?? 26;
+    parts.push(revolve([[2.6,-1],[4.3,-1-L*o.plume]],{seg:14,c:T.hot,alpha:0.35,unlit:true}));
+    parts.push(revolve([[1.4,-1],[2.2,-1-L*0.75*o.plume]],{seg:12,c:'#ffdf9e',alpha:0.7,unlit:true}));
+  }
+  return merge(...parts);
+}
+
+/* ============ W1: hero stack ============ */
+widget('w-hero', api=>{
+  const st = {yaw:0.55, pitch:0.10, sep:0};
+  orbit(api, st);
+  uiSlider(api.ctl, {label:'Hot-stage separation', min:0, max:1, step:0.01, value:0,
+    fmt:v=>v<0.03?'mated':`+${(v*3).toFixed(1)} s`,
+    onInput:v=>{ st.sep=v; api.invalidate(); }});
+  api.onDraw(ctx=>{
+    const W=api.W, H=api.H;
+    const zoom = Math.min((H-70)/158, W/85);
+    const view = {yaw:st.yaw, pitch:st.pitch, zoom, dist:420, ox:W/2, oy:H-28};
+    // ruler
+    ctx.strokeStyle = T.figline; ctx.fillStyle = T.ink3;
+    ctx.font = FSANS(10.5); ctx.textAlign='left'; ctx.lineWidth=1;
+    for (let m=0;m<=150;m+=25){
+      const sy = view.oy - m*zoom;
+      if (sy < 14) continue;
+      ctx.setLineDash(m?[3,5]:[]);
+      ctx.beginPath(); ctx.moveTo(14, sy); ctx.lineTo(W-14, sy); ctx.stroke();
+      if (m) ctx.fillText(m+' m', 16, sy-4);
+    }
+    ctx.setLineDash([]);
+    // shadow
+    ctx.fillStyle = T.dark?'rgba(0,0,0,.35)':'rgba(40,60,80,.10)';
+    ctx.beginPath(); ctx.ellipse(view.ox, view.oy+3, 6.2*zoom, 1.6*zoom, 0, 0, TAU); ctx.fill();
+    const sep = st.sep;
+    const shipY = 71 + sep*sep*38;
+    const meshes = [ boosterMesh({}),
+      tx(shipMesh({engines: sep>0.02, plume: sep>0.02 ? Math.min(1, sep*3) : 0}), 0, shipY, 0) ];
+    drawMeshes(ctx, view, meshes);
+    // annotations
+    ctx.font = FSANS(11.5,600); ctx.fillStyle = T.ink2; ctx.textAlign='left';
+    const lab = (p, txt, sub)=>{
+      const s = projectPoint(view, p);
+      const lx = W - 188;
+      ctx.strokeStyle=T.ink3; ctx.lineWidth=1; ctx.setLineDash([2,3]);
+      ctx.beginPath(); ctx.moveTo(s[0]+8, s[1]); ctx.lineTo(lx-8, s[1]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle=T.ink; ctx.fillText(txt, lx, s[1]-2);
+      ctx.fillStyle=T.ink3; ctx.font=FSANS(10.5); ctx.fillText(sub, lx, s[1]+11);
+      ctx.font = FSANS(11.5,600);
+    };
+    if (W > 620){
+      lab([4.5, shipY+40, 0], 'Starship ("the Ship")', '52 m · 6 Raptors · comes home');
+      lab([4.6, 68, 0], 'Hot-stage ring', 'vented · takes the blast');
+      lab([4.5, 30, 0], 'Super Heavy booster', '71 m · 33 Raptors · tower-caught');
+    }
+  });
+});
+
+/* ============ W2: lineup ============ */
+function bandRocket(bands, opt={}){
+  // bands: [{h, r0, r1?, c}]  stacked from y=0
+  const parts=[]; let y=0;
+  const seg = opt.seg||18;
+  for (const b of bands){
+    const r1 = b.r1 ?? b.r0;
+    parts.push(revolve([[b.r0,y],[r1,y+b.h]],{seg,c:b.c}));
+    y += b.h;
+  }
+  return {mesh:merge(...parts), h:y};
+}
+widget('w-lineup', api=>{
+  const st = {yaw:0.35, pitch:0.06};
+  const card = api.fig.querySelector('.infocard');
+  let hover = 6;
+  const wh = T.dark?'#c9d2da':'#e8ecef', wh2=T.dark?'#aab4be':'#d5dade';
+  const R = [
+    {name:'Saturn V', h:110.6, x:0, info:['USA · 1967–1973','140 t to LEO','13 flights, 12 successes','$1.5B/launch (2024$)'],
+     d:'The Apollo Moon rocket. Still the record-holder for payload actually flown. Every gram expended.',
+     build:()=>bandRocket([
+       {h:42,r0:5.05,c:wh},{h:1.2,r0:5.05,c:'#3a3f45'},{h:24.9,r0:5.05,c:wh},
+       {h:1,r0:5.05,c:'#3a3f45'},{h:4,r0:5.05,r1:3.3,c:wh2},{h:17.8,r0:3.3,c:wh},
+       {h:3.2,r0:3.3,r1:1.95,c:wh2},{h:8.5,r0:1.95,r1:1.6,c:'#9aa3ab'},{h:9,r0:0.3,c:'#6a7278'}]).mesh},
+    {name:'N1', h:105, x:1, info:['USSR · 1969–1972','95 t to LEO (design)','4 flights, 4 failures','30 engines on stage 1'],
+     d:'The Soviet Moon rocket. Its 30-engine first stage was never ground-tested as a unit — a cautionary tale Starship answers with cheap, testable vehicles.',
+     build:()=>bandRocket([
+       {h:30,r0:8.4,r1:5.1,c:'#9aa39b'},{h:20,r0:5.1,r1:3.75,c:wh2},
+       {h:12,r0:3.75,r1:3.0,c:'#9aa39b'},{h:33,r0:3.0,c:wh},{h:10,r0:3.0,r1:0.4,c:wh2}]).mesh},
+    {name:'Space Shuttle', h:56.1, x:2, info:['USA · 1981–2011','27.5 t + crewed orbiter','135 flights, 2 lost','~$1.6B/launch (2024$)'],
+     d:'The first partial-reuse attempt: orbiter and boosters were recovered but needed months of refurbishment. Starship is largely a response to why the Shuttle stayed expensive.',
+     build:()=>{
+       const tank = bandRocket([{h:2,r0:3.0,r1:4.2,c:'#c26d3a'},{h:40,r0:4.2,c:'#c26d3a'},{h:5,r0:4.2,r1:0.5,c:'#b0622f'}]).mesh;
+       const srb = ()=>bandRocket([{h:38.5,r0:1.85,c:wh},{h:4,r0:1.85,r1:0.4,c:wh2}]).mesh;
+       const orb = merge(
+         tx(bandRocket([{h:28,r0:2.4,r1:2.2,c:wh}]).mesh, 0,3,0),
+         tx(prism([[0,0],[9,0],[8,3],[1.5,13],[0,13]],1.2,wh2),0,3,7.2),
+         tx(boxMesh(3.5,7,1.4,{c:wh2}),0,29,7.4));
+       return merge(tank, tx(srb(),-6.2,0,0), tx(srb(),6.2,0,0), tx(rotY(orb,Math.PI/2),0,0,6.8));
+     }},
+    {name:'SLS Block 1', h:98, x:3, info:['USA · 2022–','95 t to LEO','Artemis lunar launcher','~$2–4B/launch'],
+     d:'NASA\'s expendable heavy-lifter, built largely from Shuttle-derived parts. Flies the Orion capsule that Starship HLS will meet at the Moon.',
+     build:()=>{
+       const core = bandRocket([{h:2,r0:3.2,r1:4.2,c:'#c26d3a'},{h:62,r0:4.2,c:'#c26d3a'},
+         {h:4,r0:4.2,r1:2.55,c:wh},{h:13,r0:2.55,c:wh},{h:4,r0:2.55,r1:1.6,c:wh2},{h:9,r0:0.35,c:'#6a7278'}]).mesh;
+       const srb = ()=>bandRocket([{h:47,r0:1.85,c:wh},{h:5,r0:1.85,r1:0.4,c:wh2}]).mesh;
+       return merge(core, tx(srb(),-6.1,0,0), tx(srb(),6.1,0,0));
+     }},
+    {name:'Falcon Heavy', h:70, x:4, info:['USA · 2018–','63.8 t expendable','Side boosters land back','$97M–150M/launch'],
+     d:'Three Falcon 9 cores strapped together. Proved booster reuse pays — and that strapping cores together is harder than it looks.',
+     build:()=>{
+       const core = ()=>bandRocket([{h:44,r0:1.83,c:wh},{h:2,r0:1.83,c:'#3a3f45'}]).mesh;
+       const side = ()=>bandRocket([{h:44,r0:1.83,c:wh},{h:3.5,r0:1.83,r1:0.5,c:wh2}]).mesh;
+       return merge(core(),
+         tx(side(),-3.7,0,0), tx(side(),3.7,0,0),
+         tx(bandRocket([{h:11,r0:1.83,c:wh},{h:2,r0:1.83,r1:2.6,c:wh},{h:7,r0:2.6,c:wh},{h:4,r0:2.6,r1:0.5,c:wh2}]).mesh,0,46,0));
+     }},
+    {name:'New Glenn', h:98, x:5, info:['USA · 2025–','~45 t to LEO','First stage lands on ship','7 m fairing'],
+     d:'Blue Origin\'s reusable-first-stage heavy. The closest philosophical cousin to Starship flying today — but its second stage is still expended.',
+     build:()=>bandRocket([
+       {h:57,r0:3.5,c:wh},{h:1.5,r0:3.5,c:'#3d6a9e'},{h:22,r0:3.5,c:wh},{h:12,r0:3.5,r1:1.4,c:wh2},{h:5,r0:1.4,r1:0.2,c:wh2}]).mesh},
+    {name:'Starship V2', h:123.1, x:6, info:['USA · 2023–','~100 t to LEO, fully reusable','Both stages return','goal: <$10M/launch'],
+     d:'The subject of this essay. Taller than Saturn V, twice the thrust, designed to fly again the same day.',
+     build:()=>merge(boosterMesh({seg:18}), tx(shipMesh({seg:18}),0,71,0))},
+  ];
+  R.forEach(r=>{ r.cache=null; });
+  const SLOT = 24;
+  const cx = i=>(i-3)*SLOT;
+  function setCard(i){
+    const r=R[i];
+    card.innerHTML = `<span class="n">${r.name}</span><span class="stat"><b>${r.h} m</b></span>`+
+      r.info.map(s=>`<span class="stat">${s}</span>`).join('')+
+      `<span class="d" style="flex-basis:100%">${r.d}</span>`;
+  }
+  setCard(6);
+  orbit(api, st, {maxPitch:0.5, minPitch:-0.15});
+  api.canvas.addEventListener('pointermove', e=>{
+    const rect=api.canvas.getBoundingClientRect();
+    const mx = e.clientX-rect.left;
+    const zoom = Math.min((api.H-84)/125, api.W/175);
+    const i = clamp(Math.round((mx-api.W/2)/(SLOT*zoom))+3, 0, 6);
+    if (i!==hover){ hover=i; setCard(i); api.invalidate(); }
+  });
+  let themeKey = '';
+  api.onDraw(ctx=>{
+    const W=api.W, H=api.H;
+    if (themeKey !== T.bg){ themeKey=T.bg; R.forEach(r=>r.cache=null); }
+    const zoom = Math.min((H-84)/125, W/175);
+    const oy = H-(W<640?72:46);
+    // height grid
+    ctx.font=FSANS(10.5); ctx.fillStyle=T.ink3; ctx.textAlign='left'; ctx.lineWidth=1;
+    for (let m=0;m<=125;m+=25){
+      const sy = oy - m*zoom;
+      ctx.strokeStyle=T.figline; ctx.setLineDash(m?[3,5]:[]);
+      ctx.beginPath(); ctx.moveTo(12,sy); ctx.lineTo(W-12,sy); ctx.stroke();
+      if (m) ctx.fillText(m+' m', 13, sy-3);
+    }
+    ctx.setLineDash([]);
+    for (let i=0;i<R.length;i++){
+      const r=R[i];
+      if (!r.cache) r.cache = r.build();
+      const m = r.cache;
+      const view = {yaw:st.yaw, pitch:st.pitch, zoom, dist:900, ox:W/2 + cx(i)*zoom, oy};
+      if (i===hover){
+        ctx.fillStyle = T.dark?'rgba(226,128,63,.14)':'rgba(200,95,36,.09)';
+        ctx.beginPath(); ctx.ellipse(view.ox, oy+2, 10*zoom, 2.6*zoom, 0,0,TAU); ctx.fill();
+      }
+      drawMeshes(ctx, view, [m]);
+      ctx.textAlign='center';
+      const stag = W<640 ? (i%2)*24 : 0;
+      ctx.font = FSANS(10.5, i===hover?600:500);
+      ctx.fillStyle = i===hover?T.accent:T.ink2;
+      ctx.fillText(r.name, view.ox, oy+16+stag);
+      ctx.fillStyle = T.ink3; ctx.font=FSANS(10);
+      ctx.fillText(r.h+' m', view.ox, oy+29+stag);
+    }
+    // human inset
+    if (W<640) return;
+    const hx = W-40, hy = oy-2;
+    const hh = 42;
+    ctx.strokeStyle=T.ink3; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.arc(hx, hy-hh*0.45, hh*0.62, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    const py = hy-4;
+    ctx.strokeStyle=T.ink2; ctx.lineWidth=1.6; ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(hx, py); ctx.lineTo(hx-hh*0.14, py-hh*0.35); ctx.moveTo(hx, py);
+    ctx.lineTo(hx+hh*0.14, py-hh*0.35);
+    ctx.moveTo(hx, py-hh*0.35); ctx.lineTo(hx, py-hh*0.72);
+    ctx.moveTo(hx-hh*0.2, py-hh*0.5); ctx.lineTo(hx+hh*0.2, py-hh*0.58);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(hx, py-hh*0.82, hh*0.1, 0, TAU); ctx.stroke();
+    ctx.lineWidth=1; ctx.textAlign='center'; ctx.font=FSANS(9.5); ctx.fillStyle=T.ink3;
+    ctx.fillText('you, magnified', hx, hy+16);
+  });
+});
+
+/* ============ W3: cutaway ============ */
+widget('w-cutaway', api=>{
+  const st = {yaw:-0.12, pitch:0.05, peel:0.62, sel:null};
+  orbit(api, st, {maxPitch:0.5, minPitch:-0.2});
+  uiSlider(api.ctl, {label:'Peel the hull', min:0, max:1, step:0.01, value:0.62,
+    fmt:v=>v<0.02?'sealed':Math.round(v*235)+'°',
+    onInput:v=>{ st.peel=v; api.invalidate(); }});
+  const LBL = [
+    ['engines','Raptor engines ×33', [3.2,-0.8,0], 'L', 0.955],
+    ['blox','LOX tank (~2,600 t)', [0,22,-3.0], 'L', 0.70],
+    ['down','CH₄ downcomer', [0,30,0], 'L', 0.58],
+    ['bch4','CH₄ tank (~800 t)', [0,55,-2.6], 'L', 0.40],
+    ['fin','Grid fin ×4', [-5.6,63.5,0], 'L', 0.245],
+    ['ring','Hot-stage ring', [-4.6,68,0], 'L', 0.16],
+    ['ship-eng','Ship engines: 3 sea-level + 3 vacuum', [2.5,70,0], 'R', 0.90],
+    ['slox','Ship LOX tank', [0,71+12,-2.6], 'R', 0.66],
+    ['dome','Common dome', [0,71+21,-2.0], 'R', 0.545],
+    ['sch4','Ship CH₄ tank', [0,71+28,-2.4], 'R', 0.44],
+    ['bay','Payload bay', [0,71+38,-1.5], 'R', 0.30],
+    ['hdr','Header tanks (landing propellant)', [0,71+45.5,0], 'R', 0.145],
+    ['aflap','Aft flap ×2', [6.3,71+5,0.6], 'R', 0.78],
+    ['tiles','~18,000 heat-shield tiles', [0,71+16,4.4], 'R', 0.575],
+  ];
+  const box = api.fig.querySelector('.lblbox');
+  const els = LBL.map(([id,txt,, side, fy])=>{
+    const el = document.createElement('div');
+    el.className='lbl'; el.textContent=txt;
+    el.style[side==='L'?'left':'right'] = '0.9rem';
+    el.dataset.id=id;
+    el.addEventListener('click', ()=>{
+      st.sel = st.sel===id ? null : id;
+      els.forEach(e2=>e2.classList.toggle('onn', e2.dataset.id===st.sel));
+      api.invalidate();
+    });
+    box.appendChild(el);
+    return el;
+  });
+  function layoutLabels(view){
+    const ch = api.canvas.getBoundingClientRect();
+    const bh = box.getBoundingClientRect();
+    const off = ch.top - bh.top;
+    for (const side of ['L','R']){
+      const grp = LBL.map((l,k)=>({k, side:l[3], p:projectPoint(view, l[2])}))
+        .filter(g=>g.side===side)
+        .sort((a,b)=>a.p[1]-b.p[1]);
+      let prev = -1e9;
+      for (const g of grp){
+        let y = clamp(g.p[1]-11, 8, api.H-30);
+        y = Math.max(y, prev + 27);
+        prev = y;
+        els[g.k].style.top = (off + y) + 'px';
+        els[g.k].dataset.ay = g.p[0]; els[g.k].dataset.by = g.p[1];
+      }
+    }
+  }
+  const hl = (id, base)=> st.sel===null ? base : (st.sel===id ? mix(base, T.accent, 0.5) : mix(base, T.fig, 0.55));
+  function domeMesh(r, yc, h, c, id, up){
+    const prof=[]; const N=5;
+    for (let k=0;k<=N;k++){
+      const t=k/N;
+      prof.push([r*Math.cos(t*Math.PI/2), yc + (up?1:-1)*h*Math.sin(t*Math.PI/2)]);
+    }
+    if (!up) prof.reverse();
+    return revolve(prof,{seg:22,c,two:true,id});
+  }
+  function build(){
+    const gap = st.peel*4.1;
+    const a0 = Math.PI/2 + gap/2, a1 = Math.PI/2 + TAU - gap/2;
+    const seg=36;
+    const steel=T.steel, tileC=T.tile;
+    const shellOpt = {seg, a0, a1, two:true};
+    const parts=[];
+    const liq = (r,y0,y1,c,id)=>{ parts.push(revolve([[r,y0],[r,y1]],{seg:20,c,id}));
+      parts.push(disc(r,y1,{seg:20,c:mix(c,'#ffffff',T.dark?0.12:0.3),up:true,id})); };
+    const loxC = hl('blox', T.lox);
+    const ch4C = hl('bch4', T.ch4);
+    // booster hull
+    parts.push(revolve([[4.5,0],[4.5,66.5]], {...shellOpt, colorFn:()=>hl('bhull', steel), id:'bhull'}));
+    parts.push(revolve([[4.54,66.5],[4.54,69.5]],{...shellOpt, colorFn:a=>{
+      const k=Math.floor(((a%TAU)+TAU)%TAU/(TAU/seg));
+      return hl('ring', k%2 ? mix(T.tile,'#000000',0.35) : mix(T.tile, steel, 0.3));
+    }, id:'ring'}));
+    // booster interior
+    liq(4.05, 4.5, 38, loxC, 'blox');
+    liq(4.05, 46, 62, ch4C, 'bch4');
+    parts.push(domeMesh(4.1, 44.5, 2.2, hl('dome', mix(steel, T.card, 0.45)), 'bdome', false));
+    parts.push(domeMesh(4.1, 64.5, 2.0, mix(steel, T.card, 0.45), 'bdome2', true));
+    parts.push(revolve([[0.55,3],[0.55,45]],{seg:10,c:hl('down', mix(T.ch4, T.ink, 0.15)),id:'down'}));
+    // booster engines
+    const bell=mix(steel,'#000000',0.42);
+    const eng=(r,n,a0e)=>{ for(let k=0;k<n;k++){ const a=a0e+TAU*k/n;
+      parts.push(tx(revolve([[0.3,1.4],[0.65,-1.2]],{seg:8,c:hl('engines',bell),id:'engines'}), r*Math.cos(a),0,r*Math.sin(a))); } };
+    eng(0.9,3,0); eng(2.35,10,0.3); eng(3.75,14,0.15);
+    // fins
+    const finC = hl('fin', mix(steel,'#000000',0.22));
+    for (let k=0;k<4;k++)
+      parts.push(rotY(tx(prism([[0,0],[2.5,0],[2.5,3.8],[0,3.8]],0.45,finC,{id:'fin'}),4.4,61.8,0), Math.PI/4+k*Math.PI/2));
+    // ship
+    const shipParts=[];
+    shipParts.push(revolve(SHIP_PROF, {...shellOpt, colorFn:(a)=>{
+      a=((a%TAU)+TAU)%TAU;
+      const t = a>0.10 && a<Math.PI-0.10;
+      return t ? hl('tiles', tileC) : hl('shull', steel);
+    }, id:'shull'}));
+    const sloxC = hl('slox', T.lox);
+    const sch4C = hl('sch4', T.ch4);
+    shipParts.push(revolve([[4.05,4.5],[4.05,17]],{seg:20,c:sloxC,id:'slox'}));
+    shipParts.push(disc(4.05,17,{seg:20,c:mix(sloxC,'#ffffff',T.dark?0.12:0.3),up:true,id:'slox'}));
+    shipParts.push(revolve([[4.0,23],[4.0,31]],{seg:20,c:sch4C,id:'sch4'}));
+    shipParts.push(disc(4.0,31,{seg:20,c:mix(sch4C,'#ffffff',T.dark?0.12:0.3),up:true,id:'sch4'}));
+    shipParts.push(domeMesh(4.05, 21.5, 2.0, hl('dome', mix(steel, T.card, 0.45)), 'dome', false));
+    shipParts.push(domeMesh(3.9, 33.5, 1.8, mix(steel, T.card, 0.45), 'dome2', true));
+    // headers
+    shipParts.push(tx(revolve([[0.01,-1.2],[0.9,-0.7],[1.2,0],[0.9,0.7],[0.01,1.2]],{seg:14,c:hl('hdr',mix(T.lox,T.card,0.1)),id:'hdr'}),0,45.5,0));
+    shipParts.push(tx(revolve([[0.01,-1.0],[0.75,-0.55],[1.0,0],[0.75,0.55],[0.01,1.0]],{seg:14,c:hl('hdr',mix(T.ch4,T.card,0.1)),id:'hdr'}),0,20.5,0));
+    // payload: flat-packed starlinks
+    for (let k=0;k<4;k++)
+      shipParts.push(tx(boxMesh(4.4,0.55,2.6,{c:hl('bay', mix(T.ink2, T.card, 0.4)),id:'bay'}),0,36.5+k*0.85,0));
+    // ship engines (tucked above booster top)
+    for (let k=0;k<3;k++){ const a=TAU*k/3;
+      shipParts.push(tx(revolve([[0.28,1.3],[0.6,-0.9]],{seg:8,c:hl('ship-eng',bell),id:'ship-eng'}),1.2*Math.cos(a),0,1.2*Math.sin(a))); }
+    for (let k=0;k<3;k++){ const a=TAU*k/3+Math.PI/3;
+      shipParts.push(tx(revolve([[0.45,1.3],[1.05,-1.4]],{seg:10,c:hl('ship-eng',bell),id:'ship-eng'}),2.85*Math.cos(a),0,2.85*Math.sin(a))); }
+    // flaps
+    const darkF = hl('aflap', mix(tileC, steel, 0.25));
+    const aft=[[0,0],[3.4,0.9],[3.0,7.2],[0,10.6]], fore=[[0,0],[2.2,0.7],[1.9,4.3],[0,5.4]];
+    const mirror=p=>p.map(q=>[-q[0],q[1]]).reverse();
+    shipParts.push(tx(prism(aft,0.55,darkF,{id:'aflap'}),4.35,1.6,0.55));
+    shipParts.push(tx(prism(mirror(aft),0.55,darkF,{id:'aflap'}),-4.35,1.6,0.55));
+    const foreC = hl('fflap', mix(tileC, steel, 0.25));
+    shipParts.push(tx(prism(fore,0.45,foreC,{id:'fflap'}),2.62,43.6,0.30));
+    shipParts.push(tx(prism(mirror(fore),0.45,foreC,{id:'fflap'}),-2.62,43.6,0.30));
+    parts.push(tx(merge(...shipParts), 0, 71.2, 0));
+    return parts;
+  }
+  api.onDraw(ctx=>{
+    const W=api.W, H=api.H;
+    const zoom = Math.min((H-34)/127, W/58);
+    const view = {yaw:st.yaw, pitch:st.pitch, zoom, dist:520, ox:W/2, oy:H-14};
+    layoutLabels(view);
+    drawMeshes(ctx, view, build());
+    // leader lines
+    ctx.lineWidth=1;
+    for (let k=0;k<LBL.length;k++){
+      const [id,,anchor,side] = LBL[k];
+      const active = st.sel===id;
+      if (st.sel && !active) continue;
+      const p = projectPoint(view, anchor);
+      const el = els[k];
+      const er = el.getBoundingClientRect(), cr = api.canvas.getBoundingClientRect();
+      const lx = side==='L' ? er.right-cr.left+4 : er.left-cr.left-4;
+      const ly = er.top-cr.top + er.height/2;
+      ctx.strokeStyle = active?T.accent:T.ink3;
+      ctx.globalAlpha = active?1:0.45;
+      ctx.beginPath(); ctx.moveTo(lx,ly);
+      ctx.lineTo(lx + (side==='L'?12:-12), ly);
+      ctx.lineTo(p[0],p[1]); ctx.stroke();
+      ctx.fillStyle = active?T.accent:T.ink3;
+      ctx.beginPath(); ctx.arc(p[0],p[1],2.4,0,TAU); ctx.fill();
+      ctx.globalAlpha=1;
+    }
+  });
+});
+</script>
+<script>
+"use strict";
+/* ============ W4: rocket equation ============ */
+widget('w-eq', api=>{
+  const st = {isp:365, prop:1440, dry:70, pay:30, reuse:false};
+  const sIsp = uiSlider(api.ctl,{label:'Engine Isp', min:300, max:450, step:1, value:st.isp,
+    fmt:v=>v+' s', onInput:v=>{st.isp=v; api.invalidate();}});
+  const sProp = uiSlider(api.ctl,{label:'Propellant', min:200, max:1600, step:10, value:st.prop,
+    fmt:v=>v+' t', onInput:v=>{st.prop=v; api.invalidate();}});
+  const sDry = uiSlider(api.ctl,{label:'Structure', min:40, max:250, step:1, value:st.dry,
+    fmt:v=>v+' t', onInput:v=>{st.dry=v; api.invalidate();}});
+  const sPay = uiSlider(api.ctl,{label:'Payload', min:0, max:200, step:1, value:st.pay,
+    fmt:v=>v+' t', onInput:v=>{st.pay=v; api.invalidate();}});
+  let reuseBtn;
+  reuseBtn = uiBtn(api.ctl, 'Add reuse hardware (+45 t)', ()=>{
+    st.reuse=!st.reuse;
+    reuseBtn.textContent = st.reuse ? 'Remove reuse hardware (−45 t)' : 'Add reuse hardware (+45 t)';
+    api.invalidate();
+  }, true);
+  api.onDraw(ctx=>{
+    const W=api.W, H=api.H;
+    const dry = st.dry + (st.reuse?45:0);
+    const m0 = dry + st.pay + st.prop, mf = dry + st.pay;
+    const dv = 9.81*st.isp*Math.log(m0/mf)/1000;
+    const NEED = 9.4;
+    // rocket column
+    const colX = Math.max(52, W*0.11), colW = 64;
+    const y0 = H-42, maxH = H-95;
+    const hOf = m=>m/1700*maxH;
+    const segs = [
+      ['Propellant', st.prop, mix(T.lox, T.card, 0.35)],
+      ['Structure', dry, T.steel],
+      ['Payload', st.pay, T.accent],
+    ];
+    let y=y0, prevLab=1e9;
+    ctx.font=FSANS(11); ctx.textAlign='left';
+    for (const [name, m, c] of segs){
+      const h = Math.max(hOf(m), m>0?3:0);
+      y -= h;
+      ctx.fillStyle=c; rr(ctx, colX, y, colW, h-1.5, 3); ctx.fill();
+      if (m>0){
+        const labY = Math.max(14, Math.min(y+h/2+4, prevLab-32));
+        prevLab = labY;
+        ctx.fillStyle=T.ink2;
+        ctx.fillText(name, colX+colW+10, labY);
+        ctx.fillStyle=T.ink; ctx.font=FMONO(11);
+        ctx.fillText(m+' t', colX+colW+10, labY+13);
+        ctx.font=FSANS(11);
+      }
+    }
+    // nose
+    ctx.fillStyle=segs[2][2];
+    ctx.beginPath(); ctx.moveTo(colX,y); ctx.lineTo(colX+colW,y);
+    ctx.lineTo(colX+colW/2,y-16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=T.ink3; ctx.textAlign='center';
+    ctx.fillText('your rocket', colX+colW/2, H-24);
+    // dv gauge
+    const gx = Math.max(colX+colW+130, W*0.42), gw = W-gx-40, gy = H*0.34;
+    const scaleX = v=>gx + v/11*gw;
+    ctx.fillStyle=T.figline; rr(ctx, gx, gy, gw, 18, 9); ctx.fill();
+    const ok = dv>=NEED;
+    ctx.fillStyle = ok?T.good:T.accent;
+    rr(ctx, gx, gy, clamp(scaleX(dv)-gx, 6, gw), 18, 9); ctx.fill();
+    // target
+    const tx0 = scaleX(NEED);
+    ctx.strokeStyle=T.ink; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(tx0, gy-12); ctx.lineTo(tx0, gy+30); ctx.stroke();
+    ctx.font=FSANS(11,600); ctx.fillStyle=T.ink; ctx.textAlign='center';
+    ctx.fillText('orbit: 9.4 km/s', tx0, gy-18);
+    ctx.font=FMONO(10); ctx.fillStyle=T.ink3;
+    for (let v=0;v<=10;v+=2){ ctx.fillText(v, scaleX(v), gy+42); }
+    ctx.fillText('km/s', scaleX(11), gy+42);
+    // big readout
+    ctx.textAlign='left';
+    ctx.font=FMONO(30); ctx.fillStyle= ok?T.good:T.accent;
+    ctx.fillText(dv.toFixed(2)+' km/s', gx, gy+86);
+    ctx.font=FSANS(12.5); ctx.fillStyle=T.ink2;
+    ctx.fillText(ok ? `orbit, with ${((dv-NEED)*1000).toFixed(0)} m/s to spare` :
+      `${((NEED-dv)*1000).toFixed(0)} m/s short of orbit`, gx, gy+108);
+    const pf = st.pay/m0*100;
+    ctx.fillText(`payload fraction: ${pf.toFixed(1)}%  ·  propellant fraction: ${(st.prop/m0*100).toFixed(0)}%`, gx, gy+128);
+    ctx.font=FSANS(11); ctx.fillStyle=T.ink3;
+    ctx.fillText('(one idealized stage — staging softens, but never beats, the logarithm)', gx, gy+148);
+  });
+});
+
+/* ============ W-steel: materials vs temperature ============ */
+widget('w-steel', api=>{
+  const st = {temp:20};
+  uiSlider(api.ctl,{label:'Temperature', min:-200, max:1000, step:5, value:20,
+    fmt:v=>v+' °C', onInput:v=>{st.temp=v; api.invalidate();}});
+  const curves = [
+    {n:'301 stainless steel', col:()=>T.dark?'#9fb2c4':'#5b6b7a',
+     pts:[[-200,1.0],[-150,0.88],[-100,0.72],[0,0.57],[20,0.55],[200,0.52],[400,0.47],[600,0.37],[800,0.20],[1000,0.07]],
+     v:t=> t<-150?'stronger when cold — free margin':t<400?'comfortable':t<820?'holding on':'soft, but still standing'},
+    {n:'Al-Li 2195 (Falcon 9, SLS)', col:()=>T.dark?'#7fd0c8':'#2f9e93',
+     pts:[[-200,0.93],[-100,0.9],[20,0.85],[100,0.78],[150,0.62],[200,0.36],[280,0.12],[350,0.03],[1000,0.0]],
+     v:t=> t<120?'excellent':t<200?'losing temper (literally)':'structurally gone'},
+    {n:'Carbon fiber composite', col:()=>T.ch4,
+     pts:[[-200,0.62],[-60,0.8],[20,1.0],[100,0.92],[150,0.55],[200,0.18],[260,0.04],[1000,0.0]],
+     v:t=> t<-60?'resin microcracks at cryo':t<130?'unbeatable on paper':t<220?'resin softening':'charred'},
+  ];
+  function evalCurve(pts, x){
+    if (x<=pts[0][0]) return pts[0][1];
+    for (let i=0;i<pts.length-1;i++)
+      if (x<=pts[i+1][0]) return lerp(pts[i][1], pts[i+1][1], (x-pts[i][0])/(pts[i+1][0]-pts[i][0]));
+    return pts[pts.length-1][1];
+  }
+  api.onDraw(ctx=>{
+    const W=api.W, H=api.H;
+    const L=58, Rm=W>700?270:20, Tm=30, B=H-46;
+    const px = t=>L + (t+200)/1200*(W-L-Rm);
+    const py = v=>B - v*(B-Tm);
+    // zones
+    const zone=(t0,t1,label)=>{
+      ctx.fillStyle = T.dark?'rgba(120,150,190,.08)':'rgba(90,120,160,.07)';
+      ctx.fillRect(px(t0), Tm, px(t1)-px(t0), B-Tm);
+      ctx.fillStyle=T.ink3; ctx.font=FSANS(10); ctx.textAlign='center';
+      ctx.fillText(label, (px(t0)+px(t1))/2, B+16);
+    };
+    zone(-200,-150,'cryo tanks');
+    zone(550,900,'leeward reentry skin');
+    // axes
+    ctx.strokeStyle=T.figline; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(L,Tm); ctx.lineTo(L,B); ctx.lineTo(W-Rm,B); ctx.stroke();
+    ctx.fillStyle=T.ink3; ctx.font=FMONO(10); ctx.textAlign='center';
+    for (let t=-200;t<=1000;t+=200) ctx.fillText(t+'°', px(t), B+30);
+    ctx.save(); ctx.translate(16, (Tm+B)/2); ctx.rotate(-Math.PI/2);
+    ctx.font=FSANS(10.5); ctx.textAlign='center';
+    ctx.fillText('usable strength ÷ weight →', 0, 0); ctx.restore();
+    // curves
+    for (const cv of curves){
+      ctx.strokeStyle=cv.col(); ctx.lineWidth=2.2; ctx.lineJoin='round';
+      ctx.beginPath();
+      for (let t=-200;t<=1000;t+=10){
+        const y=py(evalCurve(cv.pts,t));
+        t===-200 ? ctx.moveTo(px(t),y) : ctx.lineTo(px(t),y);
+      }
+      ctx.stroke();
+    }
+    // cursor
+    const cx0=px(st.temp);
+    ctx.strokeStyle=T.accent; ctx.lineWidth=1.4; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(cx0,Tm); ctx.lineTo(cx0,B); ctx.stroke(); ctx.setLineDash([]);
+    // readout panel
+    ctx.textAlign='left';
+    let yy = Tm+8;
+    const panelX = W>700 ? W-Rm+18 : L+10;
+    if (W<=700) yy=Tm+2;
+    for (const cv of curves){
+      const val=evalCurve(cv.pts, st.temp);
+      ctx.beginPath(); ctx.arc(cx0, py(val), 4, 0, TAU);
+      ctx.fillStyle=cv.col(); ctx.fill();
+      ctx.strokeStyle=T.fig; ctx.lineWidth=1.5; ctx.stroke();
+      if (W>700){
+        ctx.fillStyle=cv.col(); ctx.font=FSANS(11.5,600);
+        ctx.fillText(cv.n, panelX, yy+12);
+        ctx.fillStyle=T.ink2; ctx.font=FSANS(10.5);
+        ctx.fillText(cv.v(st.temp), panelX, yy+27);
+        yy+=46;
+      }
+    }
+    if (W>700){
+      ctx.fillStyle=T.ink3; ctx.font=FSANS(10.5);
+      ctx.fillText('raw material cost:', panelX, yy+18);
+      ctx.fillText('steel ~$4/kg · Al-Li ~$40/kg', panelX, yy+33);
+      ctx.fillText('· CFRP ~$150/kg fabricated', panelX, yy+48);
+    } else {
+      // legend inline
+      let lx=L+8;
+      for (const cv of curves){
+        ctx.fillStyle=cv.col(); ctx.fillRect(lx, Tm+2, 10, 3);
+        ctx.fillStyle=T.ink2; ctx.font=FSANS(10);
+        ctx.fillText(cv.n.split(' (')[0], lx+14, Tm+7);
+        lx += 14+ctx.measureText(cv.n.split(' (')[0]).width+12;
+      }
+    }
+    // windward arrow
+    ctx.fillStyle=T.ink3; ctx.font=FSANS(10); ctx.textAlign='right';
+    ctx.fillText('windward belly peaks ~1,400° — tiles required, for any hull →', W-Rm-6, Tm+10);
+  });
+});
+
+/* ============ W-prop: propellant comparison ============ */
+widget('w-prop', api=>{
+  const st = {lens:'Performance'};
+  uiSeg(api.ctl, {options:['Performance','Reusability','Mars'], value:'Performance',
+    onChange:v=>{st.lens=v; api.invalidate();}});
+  const fuels = [
+    {n:'Kerosene (RP-1)', sub:'Falcon 9 · Soyuz · Saturn V S-IC', col:()=>T.dark?'#b09a7c':'#8a6d4d'},
+    {n:'Methane (CH₄)', sub:'Starship · Vulcan · New Glenn', col:()=>T.accent},
+    {n:'Hydrogen (LH₂)', sub:'Shuttle · SLS · Delta IV', col:()=>T.lox},
+  ];
+  const rows = [
+    {n:'Efficiency (vacuum Isp)', unit:'s', vals:[353,380,451], max:470, lens:['Performance'],
+     note:['good','better','best']},
+    {n:'Density of fuel+LOX mix', unit:'kg/m³', vals:[1030,830,360], max:1100, lens:['Performance'],
+     note:['compact tanks','modest tanks','enormous tanks']},
+    {n:'Storage temperature', unit:'°C', vals:[15,-162,-253], max:null, lens:['Reusability','Mars'],
+     note:['room temp','near LOX — shared tooling','20° above absolute zero']},
+    {n:'Engine soot & coking', unit:'', vals:['heavy','none','none'], max:null, lens:['Reusability'],
+     note:['clogs reusable engines','burns clean','burns clean']},
+    {n:'Make it on Mars?', unit:'', vals:['no — no oil on Mars','yes — CO₂ + ice (Sabatier)','partly — ice only'], max:null, lens:['Mars'],
+     note:['','','']},
+  ];
+  api.onDraw(ctx=>{
+    const W=api.W, H=api.H;
+    const L=Math.min(230, W*0.32);
+    const colW=(W-L-20)/3;
+    // headers
+    ctx.textAlign='left';
+    fuels.forEach((f,i)=>{
+      const x=L+i*colW;
+      ctx.fillStyle=f.col(); ctx.font=FSANS(12.5,600);
+      ctx.fillText(f.n, x, 24);
+      ctx.fillStyle=T.ink3; ctx.font=FSANS(9.5);
+      ctx.fillText(f.sub, x, 38);
+    });
+    let y=64;
+    const rowH=(H-70)/rows.length;
+    for (const r of rows){
+      const hot = r.lens.includes(st.lens);
+      ctx.globalAlpha = hot?1:0.35;
+      ctx.fillStyle=T.ink2; ctx.font=FSANS(11, hot?600:500);
+      const words=r.n.split(' ');
+      ctx.fillText(r.n, 8, y+8);
+      r.vals.forEach((v,i)=>{
+        const x=L+i*colW;
+        if (typeof v==='number' && r.max){
+          const bw=(colW-26)*Math.abs(v)/r.max;
+          ctx.fillStyle=fuels[i].col();
+          rr(ctx, x, y, Math.max(bw,3), 10, 3); ctx.fill();
+          ctx.fillStyle=T.ink; ctx.font=FMONO(10.5);
+          ctx.fillText(v+(r.unit?' '+r.unit:''), x, y+24);
+        } else {
+          ctx.fillStyle=T.ink; ctx.font= typeof v==='string'&&v.length>14?FSANS(10.5):FSANS(11.5,500);
+          ctx.fillText(String(v)+(typeof v==='number'&&r.unit?' '+r.unit:''), x, y+9);
+        }
+        if (r.note[i]){
+          ctx.fillStyle=T.ink3; ctx.font=FSANS(9.5);
+          ctx.fillText(r.note[i], x, y+(typeof v==='number'&&r.max?37:24));
+        }
+      });
+      ctx.globalAlpha=1;
+      y+=rowH;
+    }
+  });
+});
+
+/* ============ W-cycles: engine cycle explorer ============ */
+widget('w-cycles', api=>{
+  const st = {mode:'Full-flow (Raptor)', t:0};
+  uiSeg(api.ctl, {options:['Gas generator','Staged (ox-rich)','Full-flow (Raptor)'],
+    value:st.mode, onChange:v=>{st.mode=v; api.invalidate();}});
+  // layout in u-space 0..100 x, 0..100 y (y down)
+  function machine(u){ // returns scaled coords
+    return [u[0]/100*api.W*0.62 + 10, u[1]/100*(api.H-20)+10];
+  }
+  const HOTF=()=>T.dark?'#e2703a':'#d95f2b';
+  const HOTO=()=>T.dark?'#d789a0':'#b95f7d';
+  const GRAY=()=>T.dark?'#7a828c':'#9aa2ab';
+  function defs(){
+    const F=T.ch4, O=T.lox;
+    const common = {
+      tanks:[['CH₄ tank',18,6],[ 'LOX tank',62,6]],
+      chamber:[40,74],
+    };
+    if (st.mode==='Gas generator') return {...common,
+      pumps:[['fuel pump',18,21],['LOX pump',62,21]],
+      turbs:[['turbine',40,47]],
+      shafts:[[18,21,40,47],[62,21,40,47]],
+      burners:[['gas generator',40,33]],
+      flows:[
+        {p:[[18,11],[18,17]], c:F, r:1.4},
+        {p:[[62,11],[62,17]], c:O, r:1.4},
+        {p:[[18,25],[18,60],[35,69]], c:F, r:1.2},
+        {p:[[62,25],[62,60],[45,69]], c:O, r:1.2},
+        {p:[[18,24],[33,31]], c:F, r:0.4},
+        {p:[[62,24],[47,31]], c:O, r:0.4},
+        {p:[[40,37],[40,43]], c:GRAY(), r:0.9},
+        {p:[[40,51],[68,55],[82,50]], c:GRAY(), r:0.7, fade:true, label:'thrown overboard'},
+      ],
+      notes:['A small side-burner spins the turbine; its exhaust is dumped overboard, unburned.',
+        '✓ simple, cheap, proven (Merlin, F-1, most rockets in history)',
+        '✗ ~3% of propellant does no pushing',
+        '✗ modest chamber pressure: ~100 bar',
+        'The dashed lines are the shaft: one turbine drives both pumps.'],
+    };
+    if (st.mode==='Staged (ox-rich)') return {...common,
+      pumps:[['fuel pump',18,21],['LOX pump',62,21]],
+      turbs:[['turbine',62,47]],
+      shafts:[[62,21,62,47],[18,21,62,47]],
+      burners:[['ox-rich preburner',62,33]],
+      flows:[
+        {p:[[62,11],[62,17]], c:O, r:1.4},
+        {p:[[62,25],[62,29]], c:O, r:1.4},
+        {p:[[62,37],[62,43]], c:HOTO(), r:1.5},
+        {p:[[62,51],[62,60],[45,69]], c:HOTO(), r:1.5, label:'hot ox-rich gas'},
+        {p:[[18,11],[18,17]], c:F, r:1.4},
+        {p:[[18,25],[18,60],[35,69]], c:F, r:1.35},
+        {p:[[18,23],[48,31]], c:F, r:0.25},
+      ],
+      notes:['ALL the oxygen burns a pinch of fuel in one preburner, spins the turbine, then enters the chamber. Nothing wasted.',
+        '✓ high pressure & efficiency (Soviet RD-180: ~260 bar)',
+        '✗ one turbine absorbs all pump power — runs scorching hot',
+        '✗ hot, high-pressure oxygen ignites metal — heroic metallurgy required',
+        'Chamber pressure: ~260 bar'],
+    };
+    return {...common,
+      pumps:[['fuel pump',18,21],['LOX pump',62,21]],
+      turbs:[['turbine',18,47],['turbine',62,47]],
+      shafts:[[18,21,18,47],[62,21,62,47]],
+      burners:[['fuel-rich preburner',18,33],['ox-rich preburner',62,33]],
+      flows:[
+        {p:[[18,11],[18,17]], c:F, r:1.4},
+        {p:[[62,11],[62,17]], c:O, r:1.4},
+        {p:[[18,25],[18,29]], c:F, r:1.3},
+        {p:[[62,25],[62,29]], c:O, r:1.3},
+        {p:[[18,37],[18,43]], c:HOTF(), r:1.5},
+        {p:[[62,37],[62,43]], c:HOTO(), r:1.5},
+        {p:[[18,51],[18,60],[35,69]], c:HOTF(), r:1.5, label:'hot fuel-rich gas'},
+        {p:[[62,51],[62,60],[45,69]], c:HOTO(), r:1.5, label:'hot ox-rich gas'},
+        {p:[[18,23],[52,31]], c:F, r:0.25},
+        {p:[[62,23],[28,31]], c:O, r:0.25},
+      ],
+      notes:['EVERY gram of propellant passes through a preburner. Two turbines split the work.',
+        '✓ nothing wasted, and each turbine runs hundreds of degrees cooler → the engine lives longer',
+        '✓ propellant arrives in the chamber as hot gas — mixes and burns near-perfectly',
+        '✓ highest chamber pressure ever flown: ~300 bar (Raptor 3 targets ~350)',
+        '✗ two of everything; abandoned by two superpowers; never flown before Raptor'],
+    };
+  }
+  let time=0;
+  api.onTick(dt=>{ time+=dt; });
+  const io = new IntersectionObserver(es=>{
+    es.forEach(e=>{ if (e.isIntersecting && !REDUCE) api.startLoop(); else api.stopLoop(); });
+  }, {threshold:0.15});
+  io.observe(api.canvas);
+  api.onDraw(ctx=>{
+    const W=api.W, H=api.H;
+    const d = defs();
+    ctx.lineCap='round';
+    // flows: base lines
+    for (const fl of d.flows){
+      const pts = fl.p.map(machine);
+      ctx.strokeStyle=fl.c; ctx.globalAlpha=0.28;
+      ctx.lineWidth=4 + fl.r*3;
+      ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+      ctx.stroke(); ctx.globalAlpha=1;
+    }
+    // particles
+    for (const fl of d.flows){
+      const pts=fl.p.map(machine);
+      const lens=[0]; let total=0;
+      for (let i=1;i<pts.length;i++){ total+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]); lens.push(total); }
+      const n = Math.max(2, Math.round(total/26*(0.5+fl.r)));
+      for (let k=0;k<n;k++){
+        const ph = ((REDUCE?0.35:time*0.35) + k/n) % 1;
+        const s = ph*total;
+        let i=1; while (i<lens.length-1 && lens[i]<s) i++;
+        const t0=(s-lens[i-1])/(lens[i]-lens[i-1]||1);
+        const x=lerp(pts[i-1][0],pts[i][0],t0), y=lerp(pts[i-1][1],pts[i][1],t0);
+        ctx.fillStyle=fl.c;
+        ctx.globalAlpha = fl.fade ? 0.9*(1-ph) : 0.9;
+        ctx.beginPath(); ctx.arc(x,y, 1.6+fl.r*1.5, 0, TAU); ctx.fill();
+      }
+      ctx.globalAlpha=1;
+      if (fl.label){
+        const p=machine(fl.p[fl.p.length-2]);
+        ctx.fillStyle=T.ink3; ctx.font=FSANS(9.5); ctx.textAlign='left';
+        ctx.fillText(fl.label, p[0]+10, p[1]+2);
+      }
+    }
+    // tanks
+    ctx.textAlign='center';
+    for (const [name,ux,uy] of d.tanks){
+      const [x,y]=machine([ux,uy]);
+      ctx.fillStyle = name.includes('LOX')?mix(T.lox,T.card,0.35):mix(T.ch4,T.card,0.35);
+      rr(ctx, x-34, y-14, 68, 26, 8); ctx.fill();
+      ctx.fillStyle=T.ink; ctx.font=FSANS(10.5,600); ctx.fillText(name, x, y+3);
+    }
+    // shafts (dashed)
+    ctx.strokeStyle=T.ink3; ctx.setLineDash([3,4]); ctx.lineWidth=1.3;
+    for (const [x1,y1,x2,y2] of d.shafts){
+      const a=machine([x1,y1]), b=machine([x2,y2]);
+      ctx.beginPath(); ctx.moveTo(a[0]+14,a[1]); ctx.lineTo(b[0]+14,b[1]); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // burners
+    for (const [name,ux,uy] of d.burners){
+      const [x,y]=machine([ux,uy]);
+      ctx.fillStyle = mix(T.hot, T.card, 0.12);
+      rr(ctx, x-46, y-11, 92, 22, 6); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font=FSANS(9.5,600); ctx.fillText(name, x, y+3);
+    }
+    // pumps and turbines
+    const disc2=(x,y,r,letter,name)=>{
+      ctx.fillStyle=T.card; ctx.strokeStyle=T.ink3; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=T.ink; ctx.font=FSANS(9,600); ctx.fillText(letter, x, y+3);
+      if (name){ ctx.fillStyle=T.ink3; ctx.font=FSANS(9); ctx.fillText(name, x+26, y+3); ctx.textAlign='center'; }
+    };
+    ctx.textAlign='center';
+    for (const [name,ux,uy] of d.pumps){
+      const [x,y]=machine([ux,uy]);
+      ctx.textAlign='left'; disc2(x,y,10,'P',name); ctx.textAlign='center';
+    }
+    for (const [name,ux,uy] of d.turbs){
+      const [x,y]=machine([ux,uy]);
+      ctx.textAlign='left'; disc2(x,y,10,'T',name); ctx.textAlign='center';
+    }
+    // chamber + nozzle
+    {
+      const [x,y]=machine(d.chamber);
+      ctx.fillStyle=mix(T.hot,'#000000',0.1);
+      ctx.beginPath();
+      ctx.moveTo(x-9,y-8); ctx.lineTo(x+9,y-8); ctx.lineTo(x+7,y+8);
+      ctx.lineTo(x+22,y+30); ctx.lineTo(x-22,y+30); ctx.lineTo(x-7,y+8);
+      ctx.closePath(); ctx.fill();
+      // exhaust
+      const g=ctx.createLinearGradient(0,y+30,0,y+62);
+      g.addColorStop(0, T.dark?'rgba(255,190,110,.85)':'rgba(255,170,80,.9)');
+      g.addColorStop(1,'rgba(255,170,80,0)');
+      ctx.fillStyle=g;
+      ctx.beginPath(); ctx.moveTo(x-20,y+30); ctx.lineTo(x+20,y+30);
+      ctx.lineTo(x+13,y+62); ctx.lineTo(x-13,y+62); ctx.closePath(); ctx.fill();
+      ctx.fillStyle=T.ink3; ctx.font=FSANS(9.5);
+      ctx.fillText('combustion chamber', x, y+48);
+    }
+    // notes
+    const nx = W*0.66;
+    ctx.textAlign='left';
+    ctx.fillStyle=T.ink; ctx.font=FSANS(12,600);
+    let ny=30;
+    const wrap=(txt, x, y, mw, lh, font, col)=>{
+      ctx.font=font; ctx.fillStyle=col;
+      const words=txt.split(' '); let line='', yy=y;
+      for (const w0 of words){
+        if (ctx.measureText(line+w0).width > mw){ ctx.fillText(line, x, yy); line=w0+' '; yy+=lh; }
+        else line+=w0+' ';
+      }
+      ctx.fillText(line, x, yy); return yy+lh;
+    };
+    const d2=defs();
+    ny = wrap(d2.notes[0], nx, ny, W-nx-14, 15, FSANS(11.5,600), T.ink)+6;
+    for (let i=1;i<d2.notes.length;i++){
+      const s=d2.notes[i];
+      const col = s.startsWith('✓')?T.good : s.startsWith('✗')?T.bad : T.ink2;
+      ny = wrap(s, nx, ny, W-nx-14, 14, FSANS(10.5), col)+5;
+    }
+  });
+});
+
+/* ============ W-engines: 33-engine gimbal toy ============ */
+widget('w-engines', api=>{
+  const st = {cmd:[0,0], dead:new Set(), drag:false};
+  uiBtn(api.ctl, 'Center gimbal', ()=>{ st.cmd=[0,0]; api.invalidate(); }, true);
+  uiBtn(api.ctl, 'Revive all engines', ()=>{ st.dead.clear(); api.invalidate(); }, true);
+  const thr = uiReadout(api.ctl, 'Thrust');
+  const twr = uiReadout(api.ctl, 'Liftoff T/W');
+  const engines = [];
+  const ring=(r,n,a0,gim)=>{ for(let k=0;k<n;k++){ const a=a0+TAU*k/n;
+    engines.push({x:r*Math.cos(a), y:r*Math.sin(a), gim}); } };
+  ring(0.85,3,Math.PI/2,true); ring(2.35,10,0.31,true); ring(3.82,20,0.157,false);
+  function upd(){
+    const alive = engines.filter((e,i)=>!st.dead.has(i)).length;
+    thr.set(`${Math.round(alive/33*7600)} tf (${alive}/33)`);
+    const t = alive/33*7600/5000;
+    twr.set(t.toFixed(2) + (t<1.0 ? '  — cannot lift off!' : t<1.2?'  — sluggish':''));
+  }
+  upd();
+  function pos(e){
+    const zoom=Math.min(api.H,api.W)/11.4;
+    return [api.W/2 + e.x*zoom, api.H/2 + e.y*zoom, zoom];
+  }
+  api.canvas.style.cursor='pointer';
+  api.canvas.addEventListener('pointerdown', e=>{
+    const r=api.canvas.getBoundingClientRect();
+    const mx=e.clientX-r.left, my=e.clientY-r.top;
+    // engine hit?
+    for (let i=0;i<engines.length;i++){
+      const [x,y,z]=pos(engines[i]);
+      if (Math.hypot(mx-x,my-y) < 0.44*z+3){
+        st.dead.has(i)?st.dead.delete(i):st.dead.add(i);
+        upd(); api.invalidate(); return;
+      }
+    }
+    st.drag=true; api.canvas.setPointerCapture(e.pointerId);
+    moveCmd(mx,my);
+  });
+  function moveCmd(mx,my){
+    const zoom=Math.min(api.H,api.W)/11.4;
+    let vx=(mx-api.W/2)/(4.6*zoom), vy=(my-api.H/2)/(4.6*zoom);
+    const m=Math.hypot(vx,vy); if (m>1){ vx/=m; vy/=m; }
+    st.cmd=[vx,vy]; api.invalidate();
+  }
+  api.canvas.addEventListener('pointermove', e=>{
+    if (!st.drag) return;
+    const r=api.canvas.getBoundingClientRect();
+    moveCmd(e.clientX-r.left, e.clientY-r.top);
+    e.preventDefault();
+  });
+  const up=()=>{ st.drag=false; };
+  api.canvas.addEventListener('pointerup', up);
+  api.onDraw(ctx=>{
+    const W=api.W, H=api.H;
+    const zoom=Math.min(H,W)/11.4;
+    const cx=W/2, cy=H/2;
+    // skirt
+    ctx.strokeStyle=T.figline; ctx.lineWidth=2;
+    ctx.fillStyle = T.dark ? mix(T.card,'#000000',0.2) : mix(T.fig,'#ffffff',0.4);
+    ctx.beginPath(); ctx.arc(cx,cy,4.5*zoom,0,TAU); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle=T.figline; ctx.setLineDash([3,4]); ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(cx,cy,3.1*zoom,0,TAU); ctx.stroke(); ctx.setLineDash([]);
+    const gimA = Math.hypot(...st.cmd)*8;
+    engines.forEach((e,i)=>{
+      const dead=st.dead.has(i);
+      const off = e.gim ? 0.3 : 0;
+      const x=cx+(e.x+st.cmd[0]*off)*zoom, y=cy+(e.y+st.cmd[1]*off)*zoom;
+      ctx.beginPath(); ctx.arc(x,y,0.42*zoom,0,TAU);
+      ctx.fillStyle = dead ? T.figline : (e.gim ? mix(T.accent,T.card,0.25) : T.steel);
+      ctx.fill();
+      ctx.strokeStyle = dead ? T.ink3 : mix(e.gim?T.accent:T.steel,'#000000',0.35);
+      ctx.lineWidth=1.4; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x,y,0.17*zoom,0,TAU);
+      ctx.fillStyle = dead ? 'transparent' : mix(e.gim?T.accent:T.steel,'#000000',0.5);
+      ctx.fill();
+      if (dead){
+        ctx.strokeStyle=T.bad; ctx.lineWidth=2;
+        const s=0.2*zoom;
+        ctx.beginPath(); ctx.moveTo(x-s,y-s); ctx.lineTo(x+s,y+s);
+        ctx.moveTo(x+s,y-s); ctx.lineTo(x-s,y+s); ctx.stroke();
+      }
+    });
+    // command arrow
+    if (gimA>0.15){
+      const ax=st.cmd[0], ay=st.cmd[1];
+      ctx.strokeStyle=T.accent; ctx.lineWidth=2.5; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(cx-ax*1.4*zoom, cy-ay*1.4*zoom);
+      ctx.lineTo(cx+ax*1.4*zoom, cy+ay*1.4*zoom); ctx.stroke();
+      const aa=Math.atan2(ay,ax);
+      ctx.beginPath();
+      ctx.moveTo(cx+ax*1.4*zoom, cy+ay*1.4*zoom);
+      ctx.lineTo(cx+ax*1.4*zoom-12*Math.cos(aa-0.4), cy+ay*1.4*zoom-12*Math.sin(aa-0.4));
+      ctx.moveTo(cx+ax*1.4*zoom, cy+ay*1.4*zoom);
+      ctx.lineTo(cx+ax*1.4*zoom-12*Math.cos(aa+0.4), cy+ay*1.4*zoom-12*Math.sin(aa+0.4));
+      ctx.stroke();
+    }
+    // legend
+    ctx.textAlign='left'; ctx.font=FSANS(10.5);
+    const ly=H-40;
+    ctx.fillStyle=mix(T.accent,T.card,0.25);
+    ctx.beginPath(); ctx.arc(18,ly,6,0,TAU); ctx.fill();
+    ctx.fillStyle=T.ink2; ctx.fillText('inner 13: gimbal (steer)', 30, ly+4);
+    ctx.fillStyle=T.steel;
+    ctx.beginPath(); ctx.arc(18,ly+20,6,0,TAU); ctx.fill();
+    ctx.fillStyle=T.ink2; ctx.fillText('outer 20: fixed, higher thrust', 30, ly+24);
+    ctx.fillStyle=T.ink3; ctx.font=FSANS(10);
+    ctx.textAlign='right';
+    ctx.fillText(`gimbal command: ${gimA.toFixed(1)}°`, W-14, H-16);
+  });
+});
+</script>
+<script>
+"use strict";
+/* ============ W-ascent: flight profile ============ */
+widget('w-ascent', api=>{
+  // [t, downrange km, alt km, speed km/h]
+  const B=[[0,0,0,0],[20,0.3,1.5,300],[62,4,11,1250],[100,13,28,3000],[130,32,45,4500],
+    [159,65,63,5900],[172,74,74,5300],[200,84,86,3600],[230,88,93,2200],[270,80,95,1500],
+    [310,62,86,1900],[350,38,65,2800],[385,14,35,3400],[405,4,15,2200],[420,0.8,4,800],[435,0,0.07,10]];
+  const S=[[159,65,63,5900],[190,95,78,6600],[230,140,92,7900],[262,185,101,8900],
+    [330,290,118,13500],[420,470,138,19800],[505,650,150,26500]];
+  const EVENTS=[[0,'Liftoff — 33 engines, ~75 MN'],[62,'Max q — peak aerodynamic pressure'],
+    [159,'Hot staging: Ship lights while still attached'],[172,'Booster flips end-over-end'],
+    [185,'Boostback burn — reversing course'],[270,'Booster apogee, ~95 km — falling home'],
+    [395,'Landing burn: 13 engines, then 3'],[435,'Booster caught by the tower'],
+    [505,'Ship engine cutoff — orbital velocity']];
+  const st={t:0};
+  const interp=(K,t,ci)=>{
+    if (t<=K[0][0]) return K[0][ci];
+    for (let i=0;i<K.length-1;i++)
+      if (t<=K[i+1][0]) return lerp(K[i][ci],K[i+1][ci],(t-K[i][0])/(K[i+1][0]-K[i][0]));
+    return K[K.length-1][ci];
+  };
+  let playBtn;
+  playBtn = uiBtn(api.ctl,'▶ Play',()=>{
+    if (api.playing){ api.stopLoop(); playBtn.textContent='▶ Play'; }
+    else { if (st.t>515) st.t=0; api.startLoop(); playBtn.textContent='❚❚ Pause'; }
+  });
+  const sT = uiSlider(api.ctl,{label:'Mission time',min:0,max:520,step:1,value:0,
+    fmt:v=>`T+${Math.floor(v/60)}:${String(Math.floor(v%60)).padStart(2,'0')}`,
+    onInput:v=>{st.t=v; api.invalidate();}});
+  api.onTick(dt=>{
+    st.t+=dt*14; sT.set(st.t);
+    if (st.t>=520){ st.t=520; api.stopLoop(); playBtn.textContent='▶ Play'; }
+  });
+  api.onDraw(ctx=>{
+    const W=api.W,H=api.H, L=52, Bm=H-46, Rm=W-16, Tm=16;
+    const px=x=>L+x/135*(Rm-L), py=y=>Bm-y/112*(Bm-Tm);
+    // grid
+    ctx.strokeStyle=T.figline; ctx.lineWidth=1; ctx.font=FMONO(9.5); ctx.fillStyle=T.ink3;
+    for (let a=0;a<=100;a+=25){ ctx.setLineDash(a?[3,5]:[]);
+      ctx.beginPath(); ctx.moveTo(L,py(a)); ctx.lineTo(Rm,py(a)); ctx.stroke();
+      ctx.textAlign='right'; if(a) ctx.fillText(a+' km',L-5,py(a)+3); }
+    ctx.setLineDash([]); ctx.textAlign='center';
+    for (let x=0;x<=125;x+=25) ctx.fillText(x?x+' km':'pad', px(x), Bm+16);
+    ctx.fillStyle=T.ink3; ctx.font=FSANS(9.5);
+    ctx.fillText('downrange →', (L+Rm)/2, Bm+30);
+    // Karman-ish space line
+    ctx.strokeStyle=T.figline; ctx.setLineDash([1,4]);
+    ctx.beginPath(); ctx.moveTo(L,py(100)); ctx.lineTo(Rm,py(100)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign='left'; ctx.fillText('space (100 km)', L+6, py(100)+13);
+    // tower glyph
+    ctx.strokeStyle=T.ink3; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(px(0),Bm); ctx.lineTo(px(0),Bm-13); ctx.stroke();
+    // paths
+    const path=(K,col,tMax)=>{
+      ctx.strokeStyle=col; ctx.lineWidth=2; ctx.lineJoin='round';
+      ctx.beginPath(); let started=false;
+      for (let i=0;i<K.length;i++){
+        if (K[i][0]>tMax) {
+          const x=px(Math.min(interp(K,tMax,1),135)), y=py(interp(K,tMax,2));
+          ctx.lineTo(x,y); break;
+        }
+        const x=px(Math.min(K[i][1],135)), y=py(K[i][2]);
+        started?ctx.lineTo(x,y):ctx.moveTo(x,y); started=true;
+        if (K[i][1]>135) break;
+      }
+      ctx.stroke();
+    };
+    ctx.globalAlpha=0.22; path(B,T.ink2,1e9); path(S,T.ink2,1e9); ctx.globalAlpha=1;
+    path(B, T.steel==='#b8c2cc'?'#7d92a8':T.steel, st.t);
+    path(S, T.accent, st.t);
+    // markers
+    const mark=(K,col,isShip)=>{
+      if (st.t<K[0][0]) return null;
+      const x=interp(K,st.t,1), a=interp(K,st.t,2), v=interp(K,st.t,3);
+      const off = x>135;
+      const sx=px(Math.min(x,135)), sy=py(a);
+      ctx.fillStyle=col;
+      if (off){
+        ctx.beginPath(); ctx.moveTo(Rm-2,sy); ctx.lineTo(Rm-14,sy-6); ctx.lineTo(Rm-14,sy+6);
+        ctx.closePath(); ctx.fill();
+      } else {
+        const t2=Math.min(st.t+4, K[K.length-1][0]);
+        const ang=Math.atan2(py(interp(K,t2,2))-sy, px(Math.min(interp(K,t2,1),135))-sx);
+        ctx.save(); ctx.translate(sx,sy); ctx.rotate(ang+Math.PI/2);
+        rr(ctx,-3.2,-8,6.4,16,3); ctx.fill();
+        ctx.restore();
+      }
+      return [a,v];
+    };
+    const bs=mark(B, T.dark?'#9db1c4':'#5d7590');
+    const ss=mark(S, T.accent, true);
+    // event caption
+    let ev=EVENTS[0];
+    for (const e of EVENTS) if (st.t>=e[0]) ev=e;
+    ctx.textAlign='left';
+    ctx.fillStyle=T.ink; ctx.font=FSANS(13,600);
+    ctx.fillText(ev[1], L+8, Tm+14);
+    // readouts (top right)
+    ctx.font=FMONO(10.5); ctx.textAlign='right';
+    let ry=Tm+14;
+    if (bs && st.t<=437){ ctx.fillStyle=T.dark?'#9db1c4':'#5d7590';
+      ctx.fillText(`booster  ${bs[0].toFixed(0).padStart(3)} km  ${Math.round(bs[1]).toLocaleString().padStart(6)} km/h`, Rm-6, ry); ry+=16; }
+    if (ss){ ctx.fillStyle=T.accent;
+      ctx.fillText(`ship     ${ss[0].toFixed(0).padStart(3)} km  ${Math.round(ss[1]).toLocaleString().padStart(6)} km/h`, Rm-6, ry); }
+    ctx.textAlign='left';
+  });
+});
+
+/* ============ W-catch: the tower catch ============ */
+widget('w-catch', api=>{
+  const st={u:0, yaw:0.35, pitch:0.08};
+  orbit(api, st, {maxPitch:0.5, minPitch:-0.1});
+  let playBtn;
+  playBtn=uiBtn(api.ctl,'▶ Play',()=>{
+    if (api.playing){ api.stopLoop(); playBtn.textContent='▶ Play'; }
+    else { if (st.u>0.98) st.u=0; api.startLoop(); playBtn.textContent='❚❚ Pause'; }
+  });
+  const sU=uiSlider(api.ctl,{label:'Descent',min:0,max:1,step:0.002,value:0,
+    fmt:v=>['free fall','free fall','landing burn','landing burn','final approach','caught'][Math.min(5,Math.floor(v*5.5))],
+    onInput:v=>{st.u=v; api.invalidate();}});
+  api.onTick(dt=>{
+    st.u+=dt*0.09; sU.set(st.u);
+    if (st.u>=1){ st.u=1; api.stopLoop(); playBtn.textContent='▶ Play'; }
+  });
+  const KF=[ // u, x, y(base), tilt, plume, nEng
+    [0,-80,182,-0.32,0,0],[0.3,-55,132,-0.26,0,0],[0.38,-48,118,-0.22,1,13],
+    [0.6,-20,52,-0.10,0.85,13],[0.75,-7,24,-0.03,0.55,3],[0.93,0.6,11.5,0.005,0.3,3],[1,0.6,10.5,0,0,0]];
+  const CAP=[[0,'Falling home — grid fins steering, ~1,100 km/h'],
+    [0.36,'Landing burn: 13 engines relight'],[0.68,'Ring shutdown — 3 center engines steer'],
+    [0.88,'Sliding between the arms, engines still burning'],[0.985,'Caught — hanging by grid-fin hardpoints']];
+  api.onDraw(ctx=>{
+    const W=api.W,H=api.H;
+    const zoom=Math.min((H-52)/228, W/150);
+    const view={yaw:st.yaw, pitch:st.pitch, zoom, dist:800, ox:W*0.60, oy:H-24};
+    // ground
+    const gy=view.oy;
+    ctx.strokeStyle=T.figline; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(10,gy); ctx.lineTo(W-10,gy); ctx.stroke();
+    // interp
+    let k=0; while (k<KF.length-2 && KF[k+1][0]<st.u) k++;
+    const a=KF[k], b=KF[k+1], t0=clamp((st.u-a[0])/(b[0]-a[0]),0,1);
+    const bx=lerp(a[1],b[1],t0), by=lerp(a[2],b[2],t0),
+      tilt=lerp(a[3],b[3],t0), plume=lerp(a[4],b[4],t0);
+    const nEng=b[5];
+    // tower
+    const towC=mix(T.steel, T.fig, 0.25);
+    const armAng = st.u<0.9 ? 0.34 : lerp(0.34, 0.10, (st.u-0.9)/0.1);
+    const arm=s=>{
+      const m=boxMesh(26,2.4,2.0,{c:mix(towC,'#000000',0.28)});
+      tx(m,-13,0,0);
+      rotY(m, s*armAng);
+      return tx(m, 12, 74, 0);
+    };
+    const braces=[];
+    for (let by2=8; by2<116; by2+=13.5)
+      braces.push(tx(boxMesh(7.6,0.9,7.6,{c:mix(towC,'#000000',0.3)}), 15.5, by2, 0));
+    const tower = merge(
+      tx(boxMesh(7,118,7,{c:towC}), 15.5, 59, 0),
+      ...braces,
+      tx(boxMesh(3.5,5,3.5,{c:mix(towC,'#000000',0.2)}), 12, 71, 0), // arm carriage
+      arm(1), arm(-1),
+      tx(boxMesh(11,3.2,11,{c:mix(towC,'#000000',0.25)}), -32, 1.6, 0), // launch mount
+    );
+    const boost = boosterMesh({engines:true, plume, plumeLen: nEng===3?14:30});
+    rotZ(boost, tilt);
+    tx(boost, bx, by, 0);
+    drawMeshes(ctx, view, [tower, boost]);
+    // caption
+    let cap=CAP[0]; for (const c of CAP) if (st.u>=c[0]) cap=c;
+    ctx.textAlign='left'; ctx.fillStyle=T.ink; ctx.font=FSANS(12.5,600);
+    ctx.fillText(cap[1], 14, 22);
+    ctx.fillStyle=T.ink3; ctx.font=FMONO(10.5);
+    ctx.fillText(`altitude ${Math.max(0,by-10).toFixed(0).padStart(3)} m`, 14, 40);
+  });
+});
+
+/* ============ W-heat: reentry heating ============ */
+widget('w-heat', api=>{
+  const st={aoa:65, yaw:0.45, pitch:0.55, time:0};
+  orbit(api, st, {maxPitch:1.05, minPitch:-0.35});
+  uiSlider(api.ctl,{label:'Angle of attack',min:0,max:90,step:1,value:65,
+    fmt:v=>v+'°', onInput:v=>{st.aoa=v; api.invalidate();}});
+  const peak = uiReadout(api.ctl,'Peak skin temp');
+  const verdict = uiReadout(api.ctl,'Verdict');
+  api.onTick(dt=>{ st.time+=dt; });
+  const io=new IntersectionObserver(es=>{es.forEach(e=>{
+    if (e.isIntersecting && !REDUCE) api.startLoop(); else api.stopLoop();});},{threshold:0.15});
+  io.observe(api.canvas);
+  api.onDraw(ctx=>{
+    const W=api.W,H=api.H;
+    const al=st.aoa*Math.PI/180;
+    const wv=[0, Math.cos(al), Math.sin(al)]; // wind dir in body frame
+    const I = lerp(2.6, 1.0, st.aoa/90);
+    const tPeak = Math.round(lerp(2900, 1430, st.aoa/90));
+    peak.set('~'+tPeak.toLocaleString()+' °C');
+    verdict.set(st.aoa>55?'load spread across the tiles' : st.aoa>25?'tiles overheating':'melts any material');
+    // flow streaks (screen space, from below)
+    ctx.strokeStyle=mix(T.lox, T.fig, T.dark?0.3:0.35); ctx.lineWidth=2; ctx.lineCap='round';
+    const ph=(REDUCE?0.3:st.time*0.8);
+    for (let i=0;i<16;i++){
+      const x= (i+0.5)/16*W;
+      const off=((ph + i*0.37)%1);
+      const y0=H+20 - off*(H+80);
+      ctx.globalAlpha=0.65*Math.sin(off*Math.PI);
+      ctx.beginPath(); ctx.moveTo(x,y0); ctx.lineTo(x,y0-44); ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    const heatFn=(a,y)=>{
+      // approximate radial normal + nose slope
+      const slope = y>29 ? clamp((y-29)/23,0,1)*0.9 : 0;
+      const cn=Math.cos(slope);
+      const n=[Math.cos(a)*cn, Math.sin(slope), Math.sin(a)*cn];
+      const dot=Math.max(0, n[0]*wv[0]+n[1]*wv[1]+n[2]*wv[2]);
+      const h=clamp(dot*I*0.92, 0, 1.6);
+      const base = (a>0.10 && a<Math.PI-0.10 && y<50.5) ? T.tile : T.steel;
+      if (h<0.12) return base;
+      if (h<1) return mix(base, '#e0622c', h*0.9);
+      return mix('#e8763a', '#ffd98f', clamp(h-1,0,1));
+    };
+    const ship = shipMesh({heatFn, seg:30});
+    rotZ(ship, -Math.PI/2);       // axis → +x
+    rotXm(ship, Math.PI/2);       // belly → down
+    tx(ship, -26, 0, 0);
+    rotZ(ship, -(Math.PI/2 - al));// AoA in screen plane
+    const zoom=Math.min(H,W)/72;
+    const view={yaw:st.yaw, pitch:st.pitch, zoom, dist:600, ox:W/2, oy:H/2};
+    drawMeshes(ctx, view, [ship]);
+    // wind label
+    ctx.fillStyle=T.ink3; ctx.font=FSANS(10.5); ctx.textAlign='center';
+    ctx.fillText('relative wind — Mach 25 ↑', W/2, H-12);
+    // temp scale
+    const sx=W-26, sy0=H*0.2, sh=H*0.55;
+    const g=ctx.createLinearGradient(0,sy0,0,sy0+sh);
+    g.addColorStop(0,'#ffd98f'); g.addColorStop(0.4,'#e0622c'); g.addColorStop(1,T.tile);
+    ctx.fillStyle=g; rr(ctx,sx,sy0,8,sh,4); ctx.fill();
+    ctx.fillStyle=T.ink3; ctx.font=FSANS(9); ctx.textAlign='right';
+    ctx.fillText('hot', sx-4, sy0+8); ctx.fillText('cool', sx-4, sy0+sh);
+  });
+});
+
+/* ============ W-flop: belly-flop simulator ============ */
+widget('w-flop', api=>{
+  const st={};
+  function reset(){
+    Object.assign(st,{theta:0.06, omega:0, alt:1800, vy:-78, f:0.5, r:0.5,
+      phase:'fall', flipT:0, held:0, time:0, msg:'', theta0:0});
+  }
+  reset();
+  let mode='Autopilot';
+  const seg=uiSeg(api.ctl,{options:['Autopilot','Manual flaps'],value:'Autopilot',
+    onChange:v=>{mode=v; sF.input.disabled = sR.input.disabled = (v==='Autopilot');}});
+  const sF=uiSlider(api.ctl,{label:'Front flaps',min:0,max:1,step:0.01,value:0.5,
+    fmt:v=>Math.round(v*100)+'%', onInput:v=>{st.f=v;}});
+  const sR=uiSlider(api.ctl,{label:'Rear flaps',min:0,max:1,step:0.01,value:0.5,
+    fmt:v=>Math.round(v*100)+'%', onInput:v=>{st.r=v;}});
+  sF.input.disabled=sR.input.disabled=true;
+  const flipBtn=uiBtn(api.ctl,'Flip & land',()=>{
+    if (st.phase==='fall' && st.alt<900){ st.phase='flip'; st.flipT=0; st.theta0=st.theta; }
+  });
+  uiBtn(api.ctl,'Reset',()=>{ reset(); sF.set(0.5); sR.set(0.5); api.invalidate(); },true);
+  api.canvas.tabIndex=0;
+  api.canvas.style.outline='none';
+  const keys={};
+  api.canvas.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+    if(['a','z','k','m'].includes(e.key.toLowerCase())) e.preventDefault();});
+  api.canvas.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+  const io=new IntersectionObserver(es=>{es.forEach(e=>{
+    if (e.isIntersecting) api.startLoop(); else api.stopLoop();});},{threshold:0.1});
+  io.observe(api.canvas);
+  api.onTick(dt=>{
+    st.time+=dt;
+    if (st.phase==='fall'){
+      if (mode==='Manual flaps'){
+        if (keys['a']) st.f=clamp(st.f+dt*1.5,0,1);
+        if (keys['z']) st.f=clamp(st.f-dt*1.5,0,1);
+        if (keys['k']) st.r=clamp(st.r+dt*1.5,0,1);
+        if (keys['m']) st.r=clamp(st.r-dt*1.5,0,1);
+        sF.set(st.f); sR.set(st.r);
+      } else {
+        const u=clamp(-2.2*st.theta - 1.1*st.omega, -0.5, 0.5);
+        st.f=clamp(0.5+u,0,1); st.r=clamp(0.5-u,0,1);
+        sF.set(st.f); sR.set(st.r);
+      }
+      const v=Math.abs(st.vy);
+      const q=(v/80)**2;
+      const gust=(Math.random()-0.5)*(mode==='Manual flaps'?0.35:0.15);
+      const alpha = q*Math.cos(st.theta)*( 1.35*(st.f-st.r) + gust ) + 0.55*Math.sin(2*st.theta)*q
+        - 0.5*st.omega*q;
+      st.omega += alpha*dt;
+      st.theta += st.omega*dt;
+      const areaF = 0.28+0.72*Math.cos(st.theta)**2;
+      const vt = 80/Math.sqrt(areaF);
+      st.vy += (-9.81 + 9.81*(v/vt)**2)*dt;
+      st.alt += st.vy*dt;
+      if (Math.abs(st.theta)<0.21) st.held+=dt; else st.held=0;
+      if (Math.abs(st.theta)>1.5){ st.phase='crashed'; st.msg='Tumbling. The real ship’s flight computer never lets it get here.'; }
+      if (st.alt<=0){ st.phase='crashed'; st.msg='Belly-flopped into the ground — you forgot to flip.'; }
+      flipBtn.disabled = !(st.alt<900);
+      if (mode==='Autopilot' && st.alt<420 && st.phase==='fall'){ st.phase='flip'; st.flipT=0; st.theta0=st.theta; }
+    } else if (st.phase==='flip'){
+      st.flipT+=dt;
+      const k=clamp(st.flipT/2.1,0,1);
+      const e=k*k*(3-2*k);
+      st.theta = lerp(st.theta0, Math.PI/2, e);
+      const brake = k>0.25 ? 16*(k-0.25)/0.75 : 0;
+      st.vy += (-9.81 + brake)*dt;
+      if (st.vy>-2) st.vy=-2;
+      st.alt += st.vy*dt;
+      if (st.alt<=1){ st.alt=1; st.phase='landed'; }
+    }
+  });
+  api.onDraw(ctx=>{
+    const W=api.W,H=api.H;
+    // sky
+    const g=ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,T.sky0); g.addColorStop(1,T.sky1);
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    const PPM=3.1;
+    // clouds (world-fixed, ship at center)
+    ctx.fillStyle=T.dark?'rgba(255,255,255,.07)':'rgba(255,255,255,.8)';
+    for (let i=0;i<16;i++){
+      const wy=((i*311)%2200);
+      const sy=H*0.45 + (st.alt-wy)*PPM*0.5;
+      if (sy<-40||sy>H+40) continue;
+      const wx=((i*257)%100)/100*W;
+      ctx.beginPath();
+      ctx.ellipse(wx, sy, 40+(i%5)*14, 11+(i%3)*5, 0, 0, TAU); ctx.fill();
+      ctx.ellipse(wx+24, sy-8, 22+(i%4)*8, 9+(i%3)*3, 0, 0, TAU); ctx.fill();
+    }
+    // ground
+    const gndY=H*0.45 + st.alt*PPM;
+    if (gndY<H+50){
+      ctx.fillStyle=T.dark?'#232a24':'#dde5d8';
+      ctx.fillRect(0,gndY,W,H-gndY+2);
+      ctx.strokeStyle=T.ink3; ctx.lineWidth=1.2;
+      ctx.beginPath(); ctx.moveTo(0,gndY); ctx.lineTo(W,gndY); ctx.stroke();
+      // pad
+      ctx.fillStyle=T.ink3; ctx.fillRect(W/2-32,gndY-2,64,4);
+    }
+    // ship (side view, length along local x)
+    const cxp=W/2, cyp=H*0.45;
+    const Lp=52*PPM, Rp=4.5*PPM;
+    ctx.save(); ctx.translate(cxp,cyp); ctx.rotate(-st.theta);
+    // plume
+    if (st.phase==='flip'||st.phase==='landed'){
+      const pl = st.phase==='landed'?0.25:1;
+      const grad=ctx.createLinearGradient(-Lp/2,0,-Lp/2-52*pl,0);
+      grad.addColorStop(0,'rgba(255,190,90,.95)'); grad.addColorStop(1,'rgba(255,120,40,0)');
+      ctx.fillStyle=grad;
+      ctx.beginPath(); ctx.moveTo(-Lp/2,-5); ctx.lineTo(-Lp/2-52*pl,-14*pl);
+      ctx.lineTo(-Lp/2-52*pl,14*pl); ctx.lineTo(-Lp/2,5); ctx.closePath(); ctx.fill();
+    }
+    // hull: nose at +x, belly at +y(down in screen when theta=0... belly faces down)
+    ctx.fillStyle=T.steel;
+    ctx.beginPath();
+    ctx.moveTo(-Lp/2, -Rp);
+    ctx.lineTo(Lp*0.06, -Rp);
+    ctx.quadraticCurveTo(Lp*0.38,-Rp, Lp/2, -Rp*0.1);
+    ctx.quadraticCurveTo(Lp*0.42, Rp*0.85, Lp*0.10, Rp);
+    ctx.lineTo(-Lp/2, Rp);
+    ctx.closePath(); ctx.fill();
+    // tile belly
+    ctx.fillStyle=T.tile;
+    ctx.beginPath();
+    ctx.moveTo(-Lp/2, Rp);
+    ctx.lineTo(Lp*0.10, Rp);
+    ctx.quadraticCurveTo(Lp*0.42, Rp*0.85, Lp/2, -Rp*0.1);
+    ctx.quadraticCurveTo(Lp*0.40, Rp*0.5, Lp*0.08, Rp*0.62);
+    ctx.lineTo(-Lp/2, Rp*0.62);
+    ctx.closePath(); ctx.fill();
+    // flaps: rear at -x end, front near nose
+    const flap=(x0,len,ext,front)=>{
+      const ang = lerp(0.95, 0.15, ext); // extension = into airflow
+      ctx.save(); ctx.translate(x0, Rp*0.9);
+      ctx.rotate(front? ang*0.9 : -ang*0.9 + Math.PI);
+      ctx.fillStyle=mix(T.tile,T.steel,0.35);
+      rr(ctx, 0, -3, len, 6, 2.5); ctx.fill();
+      ctx.restore();
+    };
+    flap(-Lp/2+5, 30, st.r, false);
+    flap(Lp*0.33, 21, st.f, true);
+    ctx.restore();
+    // airflow streaks
+    if (st.phase==='fall'){
+      ctx.strokeStyle=mix(T.lox,T.fig,T.dark?0.5:0.6); ctx.lineWidth=1.4; ctx.lineCap='round';
+      for (let i=0;i<12;i++){
+        const x=(i+0.5)/12*W;
+        const off=((st.time*1.1 + i*0.31)%1);
+        const y0=H+10-off*(H+60);
+        ctx.globalAlpha=0.45*Math.sin(off*Math.PI);
+        ctx.beginPath(); ctx.moveTo(x,y0); ctx.lineTo(x,y0-26); ctx.stroke();
+      }
+      ctx.globalAlpha=1;
+    }
+    // HUD
+    ctx.textAlign='left'; ctx.font=FMONO(11);
+    ctx.fillStyle=T.ink;
+    ctx.fillText(`alt ${Math.max(0,st.alt).toFixed(0).padStart(4)} m`, 14, 22);
+    ctx.fillText(`sink ${Math.abs(st.vy).toFixed(0).padStart(3)} m/s`, 14, 38);
+    ctx.fillText(`tilt ${(st.theta*57.3).toFixed(0).padStart(4)}°`, 14, 54);
+    if (st.phase==='fall' && mode==='Manual flaps'){
+      ctx.fillStyle=st.held>3?T.good:T.ink2; ctx.font=FSANS(11);
+      ctx.fillText(`held level ${st.held.toFixed(1)} s${st.held>5?' — you could work at SpaceX':''}`, 14, 74);
+      ctx.fillStyle=T.ink3; ctx.font=FSANS(10);
+      ctx.fillText('keys: A/Z front · K/M rear (click canvas first)', 14, H-14);
+    }
+    if (st.phase==='landed'){
+      ctx.fillStyle=T.good; ctx.font=FSANS(15,600); ctx.textAlign='center';
+      ctx.fillText('Touchdown. The atmosphere did 99.9% of the work.', W/2, 30);
+    }
+    if (st.phase==='crashed'){
+      ctx.fillStyle=T.bad; ctx.font=FSANS(14,600); ctx.textAlign='center';
+      ctx.fillText(st.msg, W/2, 30);
+      ctx.font=FSANS(11); ctx.fillStyle=T.ink2;
+      ctx.fillText('press Reset to try again', W/2, 50);
+    }
+  });
+});
+
+/* ============ W-refill: tanker calculator ============ */
+widget('w-refill', api=>{
+  const st={dest:'Lunar surface', n:6};
+  const DESTS={
+    'Geostationary transfer':{dv:2.45},
+    'Trans-lunar injection':{dv:3.2},
+    'Lunar surface':{dv:5.93},
+    'Mars surface':{dv:4.1, note:'aerobraking does most of the landing'},
+  };
+  uiSeg(api.ctl,{options:Object.keys(DESTS),value:st.dest,
+    onChange:v=>{st.dest=v; api.invalidate();}});
+  uiSlider(api.ctl,{label:'Tanker flights',min:0,max:14,step:1,value:6,
+    fmt:v=>v+'', onInput:v=>{st.n=v; api.invalidate();}});
+  const VE=3.727, DRY=120, CAP=1500, RES=30, PER=150, PMAX=100;
+  const payload=(dv,n)=>{
+    const prop=Math.min(CAP, RES+n*PER);
+    return clamp(prop/(Math.exp(dv/VE)-1)-DRY, 0, PMAX);
+  };
+  api.onDraw(ctx=>{
+    const W=api.W,H=api.H, L=52, Bm=H-42, Rm=W>640?W-250:W-20, Tm=24;
+    const px=n=>L+n/14*(Rm-L), py=p=>Bm-p/115*(Bm-Tm);
+    ctx.strokeStyle=T.figline; ctx.lineWidth=1; ctx.font=FMONO(9.5); ctx.fillStyle=T.ink3;
+    for (let p=0;p<=100;p+=25){ ctx.setLineDash(p?[3,5]:[]);
+      ctx.beginPath(); ctx.moveTo(L,py(p)); ctx.lineTo(Rm,py(p)); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText(p+' t',L-5,py(p)+3); }
+    ctx.setLineDash([]); ctx.textAlign='center';
+    for (let n=0;n<=14;n+=2) ctx.fillText(n,px(n),Bm+15);
+    ctx.font=FSANS(9.5); ctx.fillText('tanker flights →',(L+Rm)/2,Bm+29);
+    const hues={'Geostationary transfer':T.steel,'Trans-lunar injection':T.lox,
+      'Lunar surface':T.ch4,'Mars surface':T.hot};
+    let di=0;
+    for (const [name,d] of Object.entries(DESTS)){
+      const hot=name===st.dest;
+      ctx.strokeStyle=hues[name];
+      ctx.globalAlpha=hot?1:0.38;
+      ctx.lineWidth=hot?2.8:1.6;
+      ctx.beginPath();
+      for (let n=0;n<=14;n+=0.25){
+        const y=py(payload(d.dv,n));
+        n===0?ctx.moveTo(px(n),y):ctx.lineTo(px(n),y);
+      }
+      ctx.stroke();
+      // label where the curve crosses a staggered payload level
+      const lev = 64 - di*13; di++;
+      let kn=14;
+      for (let n=0;n<=14;n+=0.05){ if (payload(d.dv,n)>=lev){ kn=n; break; } }
+      ctx.textAlign='left'; ctx.font=FSANS(9.5, hot?600:500);
+      ctx.fillStyle=hues[name];
+      ctx.fillText(name.replace('Geostationary transfer','GTO').replace('Trans-lunar injection','TLI'),
+        px(kn)+8, py(lev)+3);
+      ctx.globalAlpha=1;
+      if (hot){
+        const p=payload(d.dv,st.n);
+        ctx.fillStyle=T.accent;
+        ctx.beginPath(); ctx.arc(px(st.n),py(p),5,0,TAU); ctx.fill();
+        ctx.strokeStyle=T.fig; ctx.lineWidth=1.5; ctx.stroke();
+      }
+    }
+    // readout
+    const p=payload(DESTS[st.dest].dv, st.n);
+    const tx0=W>640?Rm+20:L+10, ty0=W>640?Tm+18:Tm+6;
+    ctx.textAlign='left';
+    ctx.font=FMONO(26); ctx.fillStyle=p>0?T.good:T.bad;
+    ctx.fillText(p.toFixed(0)+' t', tx0, ty0+18);
+    ctx.font=FSANS(11); ctx.fillStyle=T.ink2;
+    const lines = p<=0 ? ['cannot make the trip —','not enough propellant'] :
+      p>=PMAX ? ['full payload delivered','(limited by what one','launch can carry up)'] :
+      ['delivered to '+st.dest.toLowerCase()];
+    lines.forEach((s,i)=>ctx.fillText(s,tx0,ty0+40+i*15));
+    if (W>640){
+      ctx.fillStyle=T.ink3; ctx.font=FSANS(10);
+      ['Assumes: 120 t dry, 1,500 t tanks,','150 t/tanker, Isp 380 s, and the','requirement Δv shown per curve.',
+       'SpaceX plans ~10 for margin &','boiloff.'].forEach((s,i)=>ctx.fillText(s,tx0,ty0+105+i*14));
+    }
+  });
+});
+
+/* ============ W-cost: $/kg chart ============ */
+widget('w-cost', api=>{
+  const st={cost:30, pay:100};
+  uiSlider(api.ctl,{label:'Starship launch cost',min:2,max:120,step:1,value:30,
+    fmt:v=>'$'+v+'M', onInput:v=>{st.cost=v; api.invalidate();}});
+  uiSlider(api.ctl,{label:'Starship payload',min:40,max:200,step:5,value:100,
+    fmt:v=>v+' t', onInput:v=>{st.pay=v; api.invalidate();}});
+  const ROWS=[
+    ['Space Shuttle', 54000, 'partly reusable, heavy refurb'],
+    ['SLS', 23000, 'expendable, 2020s'],
+    ['Saturn V', 8800, 'expendable, 1960s (2024 $)'],
+    ['Falcon 9 (reused)', 2700, 'booster + fairing reused'],
+    ['Falcon Heavy', 1500, 'expendable config'],
+  ];
+  api.onDraw(ctx=>{
+    const W=api.W,H=api.H, L=150, Rm=W-70, Tm=26, rowH=(H-95)/6;
+    const lx=v=>L+(Math.log10(v)-1)/(Math.log10(100000)-1)*(Rm-L);
+    // grid
+    ctx.font=FMONO(9.5); ctx.fillStyle=T.ink3; ctx.textAlign='center';
+    for (const v of [10,100,1000,10000,100000]){
+      ctx.strokeStyle=T.figline; ctx.setLineDash([3,4]); ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(lx(v),Tm-6); ctx.lineTo(lx(v),H-58); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillText('$'+(v>=1000?(v/1000)+'k':v), lx(v), H-44);
+    }
+    ctx.font=FSANS(9.5); ctx.fillText('cost per kg to orbit (log scale)',(L+Rm)/2,H-28);
+    // propellant floor
+    const fx=lx(15);
+    ctx.strokeStyle=T.good; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.moveTo(fx,Tm-6); ctx.lineTo(fx,H-58); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=T.good; ctx.font=FSANS(9); ctx.textAlign='left';
+    ctx.fillText('↑ propellant-only floor (~$15/kg)', fx+6, H-62);
+    let y=Tm;
+    ctx.textAlign='left';
+    for (const [name,v,note] of ROWS){
+      ctx.fillStyle=T.ink; ctx.font=FSANS(11.5,500);
+      ctx.textAlign='right'; ctx.fillText(name, L-10, y+rowH*0.42);
+      ctx.textAlign='left';
+      ctx.fillStyle=mix(T.steel, T.ink2, 0.25);
+      rr(ctx, lx(10), y+rowH*0.18, lx(v)-lx(10), 14, 4); ctx.fill();
+      ctx.fillStyle=T.ink; ctx.font=FMONO(10.5);
+      ctx.fillText('$'+v.toLocaleString(), lx(v)+8, y+rowH*0.42);
+      ctx.fillStyle=T.ink3; ctx.font=FSANS(9);
+      ctx.fillText(note, lx(10)+3, y+rowH*0.18+26);
+      y+=rowH;
+    }
+    // starship
+    const sv=Math.max(15, st.cost*1e6/(st.pay*1000));
+    ctx.fillStyle=T.ink; ctx.font=FSANS(11.5,600); ctx.textAlign='right';
+    ctx.fillText('Starship (yours)', L-10, y+rowH*0.42);
+    ctx.textAlign='left';
+    ctx.fillStyle=T.accent;
+    rr(ctx, lx(10), y+rowH*0.18, Math.max(lx(sv)-lx(10),4), 14, 4); ctx.fill();
+    ctx.fillStyle=T.accent; ctx.font=FMONO(11.5);
+    ctx.fillText('$'+Math.round(sv).toLocaleString()+'/kg', lx(sv)+8, y+rowH*0.42);
+    ctx.fillStyle=T.ink3; ctx.font=FSANS(9);
+    ctx.fillText(`$${st.cost}M ÷ ${st.pay} t`, lx(10)+3, y+rowH*0.18+26);
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<div class="col">
+<h2 id="sec-refill">Orbital refilling, and what Starship is actually for</h2>
+
+<p>Here is Starship's dirty secret, and also its master plan: <strong>a fully-fueled
+Starship that has just reached orbit is nearly empty.</strong> Reaching orbit consumes
+almost all 1,500 tonnes of the Ship's propellant. It arrives in low Earth orbit with
+impressive cargo but fumes in the tanks — it can't go to the Moon, it can't go to Mars,
+it can barely raise its own orbit.</p>
+
+<p>The traditional fix is to make the payload tiny and add throwaway stages: Apollo
+sent 45&nbsp;t toward the Moon by expending a 3,000&nbsp;t rocket. Starship's fix is aviation's
+fix: <strong>refuel at altitude</strong>. Launch the mission ship, then launch tanker
+Starships — same vehicle, tanks where cargo would be — to the same orbit, dock tail-to-tail,
+and transfer propellant by gently thrusting so the fluid settles. Each tanker delivers
+roughly 100–150&nbsp;t; filling a deep-space mission takes around ten tanker flights. Absurd
+by the standards of expendable rockets — routine if a launch costs what a flight of a
+reused vehicle costs. The entire architecture stands or falls on that "if".</p>
+
+<p>The payoff is what it does to the map. Pick a destination and slide the tanker count:</p>
+</div>
+
+<figure class="w" id="w-refill">
+  <div class="panel">
+    <canvas height="430"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Payload delivered vs. tanker flights, from the rocket equation with
+  consensus mass estimates. Without refilling, deep space is out of reach; with a full
+  load, the same ship lands ~100&nbsp;t on the Moon or Mars.</figcaption>
+</figure>
+
+<div class="col">
+<p>With that key in hand, the missions on the books make sense:</p>
+
+<p><strong>Starlink (now).</strong> The routine cargo run and the money printer. A
+dispenser in the payload bay deals out flat-packed satellites through a slot like a
+Pez dispenser — no fairing to shed, since the whole nose comes home. Starship exists
+in large part because Starlink's economics demand tonnage to orbit at a price no
+expendable rocket can touch; each generation of satellite is sized to Starship's bay.</p>
+
+<p><strong>Artemis (contracted).</strong> NASA has bought a modified Ship — no flaps, no
+tiles, white paint, landing legs, an elevator — as the <em>Human Landing System</em>
+that carries astronauts from lunar orbit down to the surface and back. One HLS lunar
+trip requires the full refilling ballet first, which is why the orbital
+propellant-transfer demonstration is the single most schedule-critical test in
+American spaceflight right now.</p>
+
+<p><strong>Mars (the point).</strong> Every decision in this essay — methane for ISRU,
+steel for repairability, refilling for the departure burn, aerodynamic entry that works
+in any atmosphere — was made looking at Mars. The plan: send uncrewed ships each
+26-month transfer window, manufacture return propellant from Martian CO₂ and ice, and
+scale up. Whatever one thinks of the timelines (SpaceX's public dates have always been
+aspirational), the vehicle is coherently designed for that mission in a way no other
+flying hardware is.</p>
+</div>
+
+<div class="col">
+<h2 id="sec-cost">What it costs</h2>
+
+<p>Cost-per-kilogram is the number the whole program is aimed at, so it deserves an
+honest chart. Historical vehicles are known; Starship's future is a slider, because it
+depends entirely on how often each vehicle re-flies and how little refurbishment it
+needs. Set your own assumptions:</p>
+</div>
+
+<figure class="w" id="w-cost">
+  <div class="panel">
+    <canvas height="420"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Launch cost per kilogram to low Earth orbit, log scale, rough 2024
+  dollars. Even Starship's pessimistic corner undercuts everything flying; the
+  optimistic corner changes what "space industry" means.</figcaption>
+</figure>
+
+<div class="col">
+<p>Two honest caveats. First, these are <em>costs</em>, not prices — SpaceX will charge
+what the market bears, as it does with Falcon 9. Second, cheap kilograms are only useful
+if demand exists for hundreds of tonnes a year; today that demand is mostly Starlink,
+i.e., SpaceX selling launch to itself. The bet is that supply creates demand, the way
+cheap computing did. Sixty years of $10,000/kg never got the chance to test it.</p>
+</div>

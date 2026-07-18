@@ -1,0 +1,72 @@
+<div class="col">
+<h2 id="sec-tour">A tour of the vehicle</h2>
+
+<p>Before any of the design decisions make sense, we need a feel for the sheer scale of
+the thing. Starship stands about <strong>123 meters</strong> tall and <strong>9 meters</strong>
+wide — taller than Saturn V, taller than the Statue of Liberty including its pedestal.
+At liftoff it weighs roughly 5,000 tonnes and its 33 first-stage engines produce about
+<strong>75&nbsp;meganewtons</strong> of thrust: twice Saturn V, and more than every airliner
+taking off from Heathrow in a day, combined, firing at once.</p>
+
+<p>Numbers that large stop meaning anything, so here is the modern heavy-lift family
+side by side. Drag to walk around them; hover or tap a rocket for its story.</p>
+</div>
+
+<figure class="w" id="w-lineup">
+  <div class="panel">
+    <canvas class="grab" height="440"></canvas>
+    <div class="hint">drag to rotate · hover a rocket</div>
+  </div>
+  <div class="infocard" aria-live="polite"></div>
+  <figcaption>Every super-heavy rocket humanity has built, to scale. The dashed circle
+  magnifies a 1.8&nbsp;m human twenty times just so you can find them.</figcaption>
+</figure>
+
+<div class="col">
+<p>Structurally, Starship is refreshingly simple — closer to a grain silo than to the
+Space Shuttle. Both stages are stacks of rolled stainless-steel rings, welded ring on
+ring, with three dome bulkheads dividing each stage into two propellant tanks. The
+bottom tank in each stage holds liquid oxygen (it's the denser fluid, and keeping the
+heavy tank low helps the vehicle balance); the top tank holds liquid methane. Because
+the methane tank sits above the oxygen tank, a large pipe — the
+<em>downcomer</em> — runs straight through the middle of the oxygen tank to feed
+methane to the engines.</p>
+
+<p>Use the slider below to peel the hull open, and click the labels to find each part.</p>
+</div>
+
+<figure class="w" id="w-cutaway">
+  <div class="panel lblbox">
+    <canvas class="grab" height="560"></canvas>
+    <div class="hint">drag to rotate</div>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Anatomy of the stack. Nearly everything is tank: propellant is about 95%
+  of the wet mass of each stage.</figcaption>
+</figure>
+
+<div class="col">
+<p>A few details worth lingering on, because each one will matter later:</p>
+
+<p><strong>The header tanks.</strong> Buried in the Ship's nose and inside the main
+tanks are two small spherical tanks holding the landing propellant. During reentry the
+main tanks are nearly empty and their leftover fuel sloshes and boils; engines cannot
+drink from them reliably. The header tanks keep a few tonnes of settled, chilled
+propellant safe for the final flip-and-burn. Storing some of it in the nose also moves
+the empty Ship's balance point forward, which it needs to fall belly-first — one tank,
+two jobs.</p>
+
+<p><strong>The hot-staging ring.</strong> The vented collar at the top of the booster
+exists so the Ship can light its engines <em>while still attached</em>, blasting exhaust
+sideways through the vents. We'll see why in the flight section.</p>
+
+<p><strong>The grid fins.</strong> The booster's four steel waffles near the top are its
+steering surfaces for the trip home. Unlike Falcon 9's, they don't fold — a folding
+mechanism is mass and a failure mode, and the booster is coming back to a tower that
+doesn't care about a little extra drag on ascent.</p>
+
+<div class="guess"><span class="tag">Grounded guess</span> SpaceX has never published an
+exact parts-level mass budget. Where this essay uses masses — like the Ship's ~120&nbsp;t
+dry mass or the booster's ~3,400&nbsp;t of propellant — they are consensus estimates from
+public statements, FCC/FAA filings, and observed flight telemetry, good to maybe ±15%.</div>
+</div>

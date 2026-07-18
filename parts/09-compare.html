@@ -1,0 +1,89 @@
+<div class="col">
+<h2 id="sec-compare">Starship among its peers</h2>
+
+<p>How does it compare, spec for spec, against everything in its class — flown and
+flying?</p>
+
+<div class="tablewrap">
+<table class="cmp">
+  <thead><tr>
+    <th>Vehicle</th><th>First flight</th><th>Height</th><th>LEO payload</th>
+    <th>Reuse</th><th>Est. cost/launch</th><th>Status</th>
+  </tr></thead>
+  <tbody>
+    <tr><td>Starship V2</td><td>2023 (V1)</td><td>123 m</td><td>~100 t (reusable)*</td>
+      <td>Full (both stages)</td><td>~$90M now → &lt;$10M goal</td><td>Flight test</td></tr>
+    <tr><td>Saturn V</td><td>1967</td><td>111 m</td><td>140 t</td>
+      <td>None</td><td>~$1.5B (2024$)</td><td>Retired 1973</td></tr>
+    <tr><td>N1</td><td>1969</td><td>105 m</td><td>95 t (design)</td>
+      <td>None</td><td>—</td><td>4 flights, 4 failures</td></tr>
+    <tr><td>Space Shuttle</td><td>1981</td><td>56 m</td><td>27.5 t + orbiter</td>
+      <td>Partial, heavy refurb</td><td>~$1.6B (2024$)</td><td>Retired 2011</td></tr>
+    <tr><td>SLS Block 1</td><td>2022</td><td>98 m</td><td>95 t</td>
+      <td>None</td><td>~$2–4B</td><td>Flying (rarely)</td></tr>
+    <tr><td>Falcon Heavy</td><td>2018</td><td>70 m</td><td>63.8 t (expendable)</td>
+      <td>Boosters only</td><td>~$97–150M</td><td>Flying</td></tr>
+    <tr><td>New Glenn</td><td>2025</td><td>98 m</td><td>~45 t</td>
+      <td>First stage</td><td>~$70–100M est.</td><td>Flying</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p class="note" style="margin-top:-0.5rem">*Starship's flown test payloads have been
+below the ~100&nbsp;t target while V2 worked through development; V3 targets 200&nbsp;t.
+Payloads are not directly comparable: Starship's figure is <em>with</em> full reuse —
+expended, it would exceed Saturn V.</p>
+
+<p>The comparison that matters most isn't in the table. Saturn V and SLS are
+<em>artifacts</em>: exquisite, low-rate, hand-finished. Starship is designed as a
+<em>product line</em> — the factory next to the launch site is the actual invention,
+producing vehicles faster than they can be flown. Judging Starship by any single
+airframe misses the point in the same way judging the Model T by one car would have.</p>
+
+<h2 id="sec-verdict">Pros, cons, and open questions</h2>
+
+<div class="pcgrid">
+  <div class="pc good"><h4>What's genuinely great</h4><ul>
+    <li><b>Full reusability</b> of both stages — the only vehicle ever designed for it, and the booster half is already demonstrated.</li>
+    <li><b>Order-of-magnitude cost potential</b>, even under pessimistic assumptions.</li>
+    <li><b>Raptor</b>: first-ever full-flow staged combustion in flight; highest chamber pressure; built at automobile-like rates.</li>
+    <li><b>Manufacturability</b>: steel + factory + test-to-destruction iteration produces a vehicle every few weeks.</li>
+    <li><b>Coherence</b>: fuel, structure, entry mode, and refilling all serve one Mars-shaped requirement set.</li>
+  </ul></div>
+  <div class="pc bad"><h4>What's genuinely hard</h4><ul>
+    <li><b>The heat shield</b>: no one has re-flown tiles without refurbishment; this decides whether "rapid" reuse is real.</li>
+    <li><b>Refilling dependence</b>: one lunar landing needs ~10 flawless launches; the architecture has no cheap fallback.</li>
+    <li><b>No crew escape</b>: unlike every crewed capsule, an ascent failure is unsurvivable — safety must come from flight rate, like airliners. That requires hundreds of flights to prove.</li>
+    <li><b>Dry-mass creep</b>: steel and reuse hardware have eaten into payload targets; V2 flew well below 100&nbsp;t.</li>
+    <li><b>Schedule optimism</b> as a company trait: every public date has slipped; planning around Starship means planning around that.</li>
+  </ul></div>
+  <div class="pc open"><h4>Open questions</h4><ul>
+    <li>Can a returned Ship re-fly in days rather than months?</li>
+    <li>Does cryogenic propellant transfer work efficiently at scale in microgravity?</li>
+    <li>How much boiloff will a propellant depot suffer while waiting for ten tankers?</li>
+    <li>Is there non-Starlink demand for 1,000+ tonnes to orbit per year?</li>
+    <li>Will regulators certify a no-escape-system vehicle for crew, and on what evidence?</li>
+  </ul></div>
+</div>
+
+<h2>Epilogue</h2>
+
+<p>The deepest thing about Starship isn't the size, the catch, or the belly flop. It's
+that the vehicle embodies a different <em>theory of engineering</em>: that the path to
+reliability runs through flight rate rather than analysis; that manufacturing is harder
+and more valuable than design; that you should build the machine that makes the machine.
+Saturn V asked "how do we make one perfect rocket?" Starship asks "how do we make
+rockets the way we make airplanes?" Whether it fully succeeds or not, every launch
+vehicle announced since 2019 — reusable, methane-burning, steel or not — is answering
+Starship's question. That is what it looks like when one design changes the industry's
+mind.</p>
+
+<p><em>Further reading: SpaceX's Starship page and flight-test recaps; NASA's Artemis HLS
+documentation; Everyday Astronaut's Raptor and hot-staging explainers; the NSF and Wikipedia
+flight-by-flight histories, which this essay's numbers cross-check against.</em></p>
+</div>
+
+<footer><div class="col">
+  Built as an interactive essay in the spirit of Bartosz Ciechanowski's work. All
+  figures are hand-coded canvas simulations; representative values, not engineering data.
+</div></footer>

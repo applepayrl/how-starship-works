@@ -1,0 +1,78 @@
+<div class="col">
+<h2 id="sec-flop">The belly flop</h2>
+
+<p>The Ship's return is the strangest part of the whole architecture, and the easiest
+to misunderstand. It comes home from orbit carrying enormous energy — about
+27,000&nbsp;km/h — and essentially no propellant. Killing that speed with engines would
+take nearly as much fuel as getting to orbit did. So, like every capsule and shuttle
+before it, Starship pays with <em>drag</em>: it uses the atmosphere as the brake.</p>
+
+<p>But unlike a capsule, it must be flyable, reusable, and land propulsively. That
+chain of requirements produces the signature maneuver: the Ship falls
+<strong>broadside</strong>, belly-first, like a skydiver spread flat against the wind.
+Falling sideways maximizes its area, which raises drag, which means it decelerates
+higher in the atmosphere where the air is thin — and peak heating drops accordingly.
+The same trick, pushed further than any vehicle before it.</p>
+
+<p>Presenting the belly to a 27,000&nbsp;km/h wind means the belly takes the heat. Drag
+the angle-of-attack slider below and watch where the energy goes:</p>
+</div>
+
+<figure class="w" id="w-heat">
+  <div class="panel">
+    <canvas class="grab" height="420"></canvas>
+    <div class="hint">drag to rotate</div>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>Reentry heating painted on the hull. Nose-first concentrates brutal heat
+  on a small area; belly-first spreads a milder load across the tiles. The leeward side
+  stays cool enough for bare steel.</figcaption>
+</figure>
+
+<div class="col">
+<p>The windward belly wears roughly <strong>18,000 black hexagonal ceramic tiles</strong>,
+mechanically pinned to the steel rather than glued like the Shuttle's were (pins allow
+thermal movement and quick replacement — a glued Shuttle tile was a multi-day repair; a
+pinned Starship tile is minutes). Hexagons leave no straight channel for hot plasma to
+race along a gap. Newer ships add a backup ablative layer underneath, and flown ships
+have repeatedly returned with tiles missing to map, deliberately, how much loss is
+survivable. The tiles remain the least-proven part of the whole design: nobody has yet
+re-flown a heat shield of this size without refurbishment — the exact trap that made
+the Shuttle expensive. This is the program's hardest open problem.</p>
+
+<p>A falling broadside cylinder, though, is not naturally stable — it wants to tumble.
+The four flaps exist to prevent that. They are not wings; they generate almost no lift.
+They are <em>air brakes at the corners of a skydiver's body</em>: tilt a flap into the
+wind and its corner of the ship gets pushed up; feather it and that corner falls. Fly
+them differentially, dozens of times per second, and the tumble becomes a controlled
+glide. You can try it yourself — first with the computer flying, then with your own
+hands on the flaps:</p>
+</div>
+
+<figure class="w" id="w-flop">
+  <div class="panel">
+    <canvas height="480"></canvas>
+    <div class="ctl"></div>
+  </div>
+  <figcaption>A physics toy of the terminal-velocity belly flop. In manual mode, use the
+  front/rear flap sliders (or A/Z and K/M keys) to hold the ship level — it is genuinely
+  hard. Then press <b>Flip &amp; land</b> to fly the final maneuver.</figcaption>
+</figure>
+
+<div class="col">
+<p>The finale is the <strong>flip-and-burn</strong>. A few hundred meters up, still
+falling at ~250&nbsp;km/h, the Ship lights engines while horizontal, gimbals them hard
+over, and swings itself upright in about two seconds — drinking from the header tanks,
+since the main tanks' dregs are floating uselessly. It settles the last meters on
+engine thrust exactly like a Falcon 9, and, in the operational plan, into the same
+kind of tower-arm catch as the booster (first demonstrated with the booster; the Ship's
+catch is next on the flight-test agenda). The maneuver looks theatrical, but it's the
+cheapest possible answer: the atmosphere did 99.9% of the braking for free, and the
+engines pay only for the last two seconds.</p>
+
+<div class="guess"><span class="tag">Grounded guess</span> The flap-control simulation
+above uses plausible aerodynamic coefficients, not SpaceX's real ones (which are
+proprietary and derived from CFD plus flight data). The dynamics — differential drag
+control of an unstable falling body — are faithful in character, and the real control
+problem is harder: three axes, shifting center of mass, and supersonic transitions.</div>
+</div>
