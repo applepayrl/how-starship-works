@@ -97,7 +97,7 @@ function boosterMesh(o={}){
 
 /* ============ W1: hero stack ============ */
 widget('w-hero', api=>{
-  const st = {yaw:0.55, pitch:0.10, sep:0};
+  const st = {yaw:Math.PI+0.55, pitch:0.10, sep:0};
   orbit(api, st);
   uiSlider(api.ctl, {label:'Hot-stage separation', min:0, max:1, step:0.01, value:0,
     fmt:v=>v<0.03?'mated':`+${(v*3).toFixed(1)} s`,
@@ -117,14 +117,11 @@ widget('w-hero', api=>{
       if (m) ctx.fillText(m+' m', 16, sy-4);
     }
     ctx.setLineDash([]);
-    // shadow
-    ctx.fillStyle = T.dark?'rgba(0,0,0,.35)':'rgba(40,60,80,.10)';
-    ctx.beginPath(); ctx.ellipse(view.ox, view.oy+3, 6.2*zoom, 1.6*zoom, 0, 0, TAU); ctx.fill();
     const sep = st.sep;
     const shipY = 71 + sep*sep*38;
     const meshes = [ boosterMesh({}),
       tx(shipMesh({engines: sep>0.02, plume: sep>0.02 ? Math.min(1, sep*3) : 0}), 0, shipY, 0) ];
-    drawMeshes(ctx, view, meshes);
+    glDraw(api, view, meshes, {ground:0, groundR:34, aoR:5.5});
     // annotations
     ctx.font = FSANS(11.5,600); ctx.fillStyle = T.ink2; ctx.textAlign='left';
     const lab = (p, txt, sub)=>{
@@ -248,10 +245,11 @@ widget('w-lineup', api=>{
       const m = r.cache;
       const view = {yaw:st.yaw, pitch:st.pitch, zoom, dist:900, ox:W/2 + cx(i)*zoom, oy};
       if (i===hover){
-        ctx.fillStyle = T.dark?'rgba(226,128,63,.14)':'rgba(200,95,36,.09)';
-        ctx.beginPath(); ctx.ellipse(view.ox, oy+2, 10*zoom, 2.6*zoom, 0,0,TAU); ctx.fill();
+        ctx.strokeStyle = T.dark?'rgba(226,128,63,.5)':'rgba(200,95,36,.4)';
+        ctx.lineWidth=1.6;
+        ctx.beginPath(); ctx.ellipse(view.ox, oy+5, 9*zoom, 2.3*zoom, 0,0,TAU); ctx.stroke();
       }
-      drawMeshes(ctx, view, [m]);
+      glDraw(api, view, [m], {ground:0, groundR:13, aoR:r.name==='Starship V2'?5.5:6.5});
       ctx.textAlign='center';
       const stag = W<640 ? (i%2)*24 : 0;
       ctx.font = FSANS(10.5, i===hover?600:500);
@@ -420,7 +418,7 @@ widget('w-cutaway', api=>{
     const zoom = Math.min((H-34)/127, W/58);
     const view = {yaw:st.yaw, pitch:st.pitch, zoom, dist:520, ox:W/2, oy:H-14};
     layoutLabels(view);
-    drawMeshes(ctx, view, build());
+    glDraw(api, view, build(), {shadow:false});
     // leader lines
     ctx.lineWidth=1;
     for (let k=0;k<LBL.length;k++){

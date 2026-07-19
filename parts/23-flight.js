@@ -165,7 +165,7 @@ widget('w-catch', api=>{
     const boost = boosterMesh({engines:true, plume, plumeLen: nEng===3?14:30});
     rotZ(boost, tilt);
     tx(boost, bx, by, 0);
-    drawMeshes(ctx, view, [tower, boost]);
+    glDraw(api, view, [tower, boost], {ground:0, groundR:70, aoR:8});
     // caption
     let cap=CAP[0]; for (const c of CAP) if (st.u>=c[0]) cap=c;
     ctx.textAlign='left'; ctx.fillStyle=T.ink; ctx.font=FSANS(12.5,600);
@@ -177,8 +177,8 @@ widget('w-catch', api=>{
 
 /* ============ W-heat: reentry heating ============ */
 widget('w-heat', api=>{
-  const st={aoa:65, yaw:0.45, pitch:0.55, time:0};
-  orbit(api, st, {maxPitch:1.05, minPitch:-0.35});
+  const st={aoa:65, yaw:0.45, pitch:-0.55, time:0};
+  orbit(api, st, {maxPitch:0.35, minPitch:-1.05});
   uiSlider(api.ctl,{label:'Angle of attack',min:0,max:90,step:1,value:65,
     fmt:v=>v+'°', onInput:v=>{st.aoa=v; api.invalidate();}});
   const peak = uiReadout(api.ctl,'Peak skin temp');
@@ -215,17 +215,18 @@ widget('w-heat', api=>{
       const h=clamp(dot*I*0.92, 0, 1.6);
       const base = (a>0.10 && a<Math.PI-0.10 && y<50.5) ? T.tile : T.steel;
       if (h<0.12) return base;
-      if (h<1) return mix(base, '#e0622c', h*0.9);
-      return mix('#e8763a', '#ffd98f', clamp(h-1,0,1));
+      const glow = clamp((h-0.2)*0.75, 0, 0.9);
+      if (h<1) return [mix(base, '#e0622c', h*0.9), glow];
+      return [mix('#e8763a', '#ffd98f', clamp(h-1,0,1)), glow];
     };
-    const ship = shipMesh({heatFn, seg:30});
+    const ship = shipMesh({heatFn, seg:64});
     rotZ(ship, -Math.PI/2);       // axis → +x
     rotXm(ship, Math.PI/2);       // belly → down
     tx(ship, -26, 0, 0);
     rotZ(ship, -(Math.PI/2 - al));// AoA in screen plane
     const zoom=Math.min(H,W)/72;
     const view={yaw:st.yaw, pitch:st.pitch, zoom, dist:600, ox:W/2, oy:H/2};
-    drawMeshes(ctx, view, [ship]);
+    glDraw(api, view, [ship], {shadow:false});
     // wind label
     ctx.fillStyle=T.ink3; ctx.font=FSANS(10.5); ctx.textAlign='center';
     ctx.fillText('relative wind — Mach 25 ↑', W/2, H-12);

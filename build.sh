@@ -8,7 +8,7 @@ HEAD="parts/00-head.html"
 BODY="parts/01-intro.html parts/02-tour.html parts/03-equation.html \
 parts/04-steel.html parts/05-raptor.html parts/06-flight.html parts/07-reentry.html \
 parts/08-using.html parts/09-compare.html \
-parts/20-engine.js parts/21-models.js parts/22-charts.js parts/23-flight.js"
+parts/20-engine.js parts/20b-gl.js parts/21-models.js parts/22-charts.js parts/23-flight.js"
 
 cat $HEAD $BODY > starship.html
 

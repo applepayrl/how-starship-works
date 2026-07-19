@@ -65,9 +65,10 @@ function revolve(profile, opt={}){
     for (let j=0;j<seg;j++){
       const j2 = closed ? (j+1)%seg : j+1;
       const aMid = a0 + (a1-a0)*(j+0.5)/seg;
-      const c = opt.colorFn ? opt.colorFn(aMid, i) : opt.c;
+      let c = opt.colorFn ? opt.colorFn(aMid, i) : opt.c, un = opt.unlit;
+      if (Array.isArray(c)){ un = c[1]; c = c[0]; }
       f.push({ i:[i*C+j, i*C+j2, (i+1)*C+j2, (i+1)*C+j], c, two:opt.two||!closed,
-               alpha:opt.alpha, unlit:opt.unlit, id:opt.id });
+               alpha:opt.alpha, unlit:un, id:opt.id });
     }
   }
   return {v,f};
@@ -200,6 +201,7 @@ function widget(id, setup){
   }
   function frame(ts){
     raf=0;
+    api._frameN=(api._frameN||0)+1;
     if (playing && tickFn){
       const dt = lastT ? Math.min((ts-lastT)/1000, 0.05) : 0.016;
       lastT = ts;
