@@ -1,5 +1,27 @@
 # Starship Interactive Tutorial — Progress
 
+## Round 2 (2026-07-19): WebGL renderer + deployment
+- parts/20b-gl.js: hand-written WebGL2 pipeline replacing the 2D painter in the five
+  3D widgets (hero, lineup, cutaway, catch, heat). Features: angle-thresholded smooth
+  vertex normals, per-pixel wrap-Lambert + hemisphere ambient + Blinn spec + rim,
+  gamma-correct + dither, MSAA, 1024² PCF shadow map, transparent ground
+  shadow-catcher with contact-AO blob, continuous emissive flag (0..1) used by the
+  reentry heat map, premultiplied-alpha transparency for plumes. 2D painter remains
+  the automatic fallback (glFor returns null → drawMeshes).
+- GL canvas layered *under* each widget's 2D canvas; all overlay text/leader lines and
+  the shared view math (projectPoint) unchanged, so labels stay glued to geometry.
+- Figure chrome restyled frameless (no panel bg/border), Ciechanowski-style round
+  22px slider knobs, pill buttons, centered controls.
+- Gotchas encoded in code: colors must parse via rgbOf (hex or rgb()); emissive uses
+  colorFn returning [color, glow01]; hero default yaw is π+0.55 (steel side), heat
+  default pitch −0.55 (belly toward viewer — positive pitch = camera above).
+- Deployed: GitHub repo applepayrl/how-starship-works (public), Pages served from
+  /docs (docs/index.html = full-document build). build.sh emits both outputs.
+- Verified: node --check on all parts, 0 console errors, all five GL canvases render
+  (pixel-sampled), dark + light themes, orbit handlers proven via synthetic pointer
+  events (pane's drag tool misdelivers events when body has a CSS transform — pane
+  quirk, not a page bug).
+
 ## Goal
 A Ciechanowski-style long-form interactive essay teaching how SpaceX Starship works:
 design decisions, usage, comparisons, pros/cons. Many interactive (incl. 3D) figures.

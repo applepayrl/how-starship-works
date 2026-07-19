@@ -13,25 +13,76 @@ function prism(poly, th, c, opt={}){
   }
   return {v,f};
 }
-const SHIP_PROF = [[4.5,0],[4.5,29],[4.42,33],[4.15,37],[3.6,41],[2.85,44.5],[2.0,47.5],[1.15,50],[0.45,51.4],[0,52.2]];
-function shipRadiusAt(y){
-  for (let i=0;i<SHIP_PROF.length-1;i++){
-    const [r0,y0]=SHIP_PROF[i], [r1,y1]=SHIP_PROF[i+1];
-    if (y<=y1) return lerp(r0,r1,(y-y0)/(y1-y0||1));
+/* ---- procedural detail helpers ---- */
+const hashI=(a,b)=>{ const x=Math.sin(a*127.1+b*311.7)*43758.5453; return x-Math.floor(x); };
+// quantized per-panel albedo jitter (stable across frames, bounded color cache)
+const jq=(base,i,j,amp)=>mix(base,'#000000', amp*Math.floor(hashI(i,j)*5)/5);
+function bandProf(r,y0,y1,step){
+  const p=[[r,y0]];
+  for (let y=y0+step; y<y1-0.01; y+=step) p.push([r,y]);
+  p.push([r,y1]); return p;
+}
+function subdiv(prof){ // insert midpoints so weld banding continues up the nose
+  const out=[prof[0]];
+  for (let i=1;i<prof.length;i++){
+    const [r0,y0]=prof[i-1],[r1,y1]=prof[i];
+    out.push([(r0+r1)/2,(y0+y1)/2], prof[i]);
   }
-  return 0;
+  return out;
+}
+function strut(a,b,th,c){ // box beam between two 3D points
+  const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], L=Math.hypot(...d)||1;
+  const u=d.map(x=>x/L), m=boxMesh(th,L,th,{c});
+  tx(m,0,L/2,0);
+  const s=Math.hypot(u[0],u[2]);
+  if (s>1e-6){ rotZ(m, Math.acos(clamp(u[1],-1,1))); rotY(m, Math.atan2(u[2],-u[0])); }
+  else if (u[1]<0) rotZ(m, Math.PI);
+  return tx(m, a[0],a[1],a[2]);
+}
+function bellMesh(rS, c){ // curved Raptor bell + powerhead
+  const prof=[[0.17,0.85],[0.24,0.55],[0.27,0.28],[0.33,0.0],[0.42,-0.42],[0.51,-0.9],[0.575,-1.3],[0.60,-1.5]]
+    .map(([r,y])=>[r*rS,y*rS]);
+  return merge(
+    revolve(prof,{seg:14,c}),
+    tx(revolve([[0.14,0],[0.15,0.55],[0.10,0.8]].map(([r,y])=>[r*rS*1.4,y*rS*1.5]),
+      {seg:8,c:mix(c,'#000000',0.25)}),0,0.7*rS,0));
+}
+function gridFinMesh(c){ // lattice waffle, x outward 0..2.6, y 0..3.8
+  const p=[], dk=mix(c,'#000000',0.18);
+  const fr=(x,y,w,h)=>p.push(tx(boxMesh(w,h,0.44,{c}),x,y,0));
+  fr(1.3,0.07,2.6,0.14); fr(1.3,3.73,2.6,0.14); fr(0.07,1.9,0.14,3.8); fr(2.53,1.9,0.14,3.8);
+  for (let k=1;k<5;k++) p.push(tx(boxMesh(0.075,3.55,0.36,{c:dk}), k*0.52, 1.9, 0));
+  for (let k=1;k<6;k++) p.push(tx(boxMesh(2.4,0.075,0.36,{c:dk}), 1.3, k*0.633, 0));
+  return merge(...p);
+}
+const SHIP_PROF = subdiv([[4.5,29],[4.42,33],[4.15,37],[3.6,41],[2.85,44.5],[2.0,47.5],[1.15,50],[0.45,51.4],[0,52.2]]);
+const SHIP_FULL = bandProf(4.5,0,29,1.81).concat(SHIP_PROF.slice(1));
+// shared hull base color (also used by the reentry heat figure)
+function hullBase(a,y,i,tiles){
+  a=((a%TAU)+TAU)%TAU;
+  const j=Math.floor(a*10.2);
+  const tile = tiles && a>0.10 && a<Math.PI-0.10 && y<50.5;
+  return tile ? jq(T.tile,i,j,0.16) : jq(T.steel,i,j,0.06);
 }
 // Ship: origin at its base, +y up. Tiles centered on +z side.
 function shipMesh(o={}){
   const seg=o.seg||40;
   const steel=o.steel||T.steel, tileC=o.tileC||T.tile;
   const parts=[];
-  const hull = revolve(SHIP_PROF, {seg, colorFn:(a,i)=>{
-    a=((a%TAU)+TAU)%TAU;
-    if (o.heatFn){ const h=o.heatFn(a, SHIP_PROF[i][1]); if (h) return h; }
-    return ((o.tiles??true) && a>0.10 && a<Math.PI-0.10 && SHIP_PROF[i][1]<50.5) ? tileC : steel;
+  const prof=SHIP_FULL;
+  const hull = revolve(prof, {seg, colorFn:(a,i)=>{
+    const y=prof[i][1];
+    if (o.heatFn){ const h=o.heatFn(a, y, i); if (h) return h; }
+    return hullBase(a, y, i, o.tiles??true);
   }, id:o.id});
   parts.push(hull);
+  // flap-root hinge fairings
+  const fairC = mix(tileC, steel, 0.35);
+  for (const s of [1,-1]){
+    parts.push(tx(prism([[0,0],[s*0.55,0.9],[s*0.55,9.6],[0,10.8]].map(p=>[p[0],p[1]]),1.05,fairC),
+      s*4.42, 1.4, 0.55));
+    parts.push(tx(prism([[0,0],[s*0.4,0.6],[s*0.4,4.2],[0,5.0]],0.8,fairC), s*2.7, 43.3, 0.30));
+  }
   if (o.flaps??true){
     const dark = mix(tileC, steel, 0.25);
     const aft = [[0,0],[3.4,0.9],[3.0,7.2],[0,10.6]];
@@ -43,14 +94,14 @@ function shipMesh(o={}){
     parts.push(tx(prism(mirror(fore), 0.45, dark, {id:'fflap'}), -2.62, 43.6, 0.30));
   }
   if (o.engines){
-    const bell = mix(steel, '#000000', 0.45);
+    const bc = mix(steel, '#000000', 0.42);
     for (let k=0;k<3;k++){
       const a=TAU*k/3 + Math.PI/6;
-      parts.push(tx(revolve([[0.25,0.6],[0.62,-1.5]],{seg:10,c:bell,id:o.id}), 1.3*Math.cos(a), 0, 1.3*Math.sin(a)));
+      parts.push(tx(bellMesh(1.0, bc), 1.3*Math.cos(a), 0.4, 1.3*Math.sin(a)));
     }
     for (let k=0;k<3;k++){
       const a=TAU*k/3 - Math.PI/6;
-      parts.push(tx(revolve([[0.4,0.6],[1.15,-2.2]],{seg:12,c:bell,id:o.id}), 2.9*Math.cos(a), 0, 2.9*Math.sin(a)));
+      parts.push(tx(bellMesh(1.75, mix(bc,'#000000',0.15)), 2.9*Math.cos(a), 0.9, 2.9*Math.sin(a)));
     }
   }
   if (o.plume){
@@ -66,26 +117,38 @@ function boosterMesh(o={}){
   const steel=o.steel||T.steel;
   const dark = mix(T.tile, steel, 0.3);
   const parts=[];
-  parts.push(revolve([[4.5,2],[4.5,66.5]],{seg,c:steel,id:o.id}));
+  const prof=bandProf(4.5,2,66.5,1.83);
+  parts.push(revolve(prof,{seg, colorFn:(a,i)=>{
+    const j=Math.floor(((a%TAU)+TAU)%TAU*10.2);
+    return jq(steel,i+40,j,0.06);
+  }, id:o.id}));
   parts.push(revolve([[4.5,0],[4.5,2]],{seg,c:dark,id:o.id}));
-  parts.push(revolve([[4.54,66.5],[4.54,69.5]],{seg, colorFn:a=>{
-    const k = Math.floor(((a%TAU)+TAU)%TAU/(TAU/seg));
-    return k%2 ? mix(dark,'#000000',0.4) : dark;
-  }, id:'ring'}));
-  parts.push(disc(4.54, 69.5, {seg, c:dark, up:true, id:'ring'}));
+  // hot-stage ring with flange lips + vents
+  parts.push(revolve([[4.5,66.5],[4.62,66.75],[4.54,67.0],[4.54,69.0],[4.62,69.25],[4.5,69.5]],
+    {seg, colorFn:(a,i)=>{
+      if (i===1||i===2){ const k=Math.floor(((a%TAU)+TAU)%TAU/(TAU/seg));
+        return k%2 ? mix(dark,'#000000',0.45) : dark; }
+      return mix(dark, steel, 0.4);
+    }, id:'ring'}));
+  parts.push(disc(4.5, 69.5, {seg, c:dark, up:true, id:'ring'}));
+  // raceway conduit + chine fairings
+  parts.push(rotY(tx(boxMesh(0.32,60,0.55,{c:mix(steel,'#000000',0.12)}), 4.6, 33, 0), 2.6));
+  for (const ang of [2.2, 3.6])
+    parts.push(rotY(tx(prism([[0,1.5],[0.6,3.5],[0.6,13],[0,15]],1.5,mix(steel,'#000000',0.08)), 4.28, 0, 0), ang));
   if (o.fins??true){
     const finC = mix(steel,'#000000',0.22);
-    const finPoly = [[0,0],[2.5,0],[2.5,3.8],[0,3.8]];
     for (let k=0;k<4;k++){
-      const fin = tx(prism(finPoly, 0.45, finC, {id:'fin'}), 4.4, 61.8, 0);
+      const fin = tx(gridFinMesh(finC), 4.4, 61.8, 0);
       parts.push(rotY(fin, Math.PI/4 + k*Math.PI/2));
+      // catch hardpoint pins under the fins
+      parts.push(rotY(tx(boxMesh(0.9,0.6,0.6,{c:mix(steel,'#000000',0.3)}), 4.75, 60.6, 0), Math.PI/4 + k*Math.PI/2));
     }
   }
   if (o.engines){
-    const bell = mix(steel,'#000000',0.45);
-    const eng = (r,n,a0)=>{ for (let k=0;k<n;k++){ const a=a0+TAU*k/n;
-      parts.push(tx(revolve([[0.28,0.6],[0.62,-1.6]],{seg:8,c:bell}), r*Math.cos(a), 0, r*Math.sin(a))); } };
-    eng(0.8,3,0); eng(2.3,8,0.2);
+    const bc = mix(steel,'#000000',0.42);
+    const eng = (r,n,a0,s)=>{ for (let k=0;k<n;k++){ const a=a0+TAU*k/n;
+      parts.push(tx(bellMesh(s, bc), r*Math.cos(a), 0.35, r*Math.sin(a))); } };
+    eng(0.8,3,0,0.95); eng(2.3,10,0.2,0.95); eng(3.75,20,0.15,0.95);
   }
   if (o.plume){
     const L = o.plumeLen ?? 26;
@@ -161,10 +224,16 @@ widget('w-lineup', api=>{
   const R = [
     {name:'Saturn V', h:110.6, x:0, info:['USA · 1967–1973','140 t to LEO','13 flights, 12 successes','$1.5B/launch (2024$)'],
      d:'The Apollo Moon rocket. Still the record-holder for payload actually flown. Every gram expended.',
-     build:()=>bandRocket([
-       {h:42,r0:5.05,c:wh},{h:1.2,r0:5.05,c:'#3a3f45'},{h:24.9,r0:5.05,c:wh},
-       {h:1,r0:5.05,c:'#3a3f45'},{h:4,r0:5.05,r1:3.3,c:wh2},{h:17.8,r0:3.3,c:wh},
-       {h:3.2,r0:3.3,r1:1.95,c:wh2},{h:8.5,r0:1.95,r1:1.6,c:'#9aa3ab'},{h:9,r0:0.3,c:'#6a7278'}]).mesh},
+     build:()=>{
+       const m=bandRocket([
+         {h:42,r0:5.05,c:wh},{h:1.2,r0:5.05,c:'#3a3f45'},{h:24.9,r0:5.05,c:wh},
+         {h:1,r0:5.05,c:'#3a3f45'},{h:4,r0:5.05,r1:3.3,c:wh2},{h:17.8,r0:3.3,c:wh},
+         {h:3.2,r0:3.3,r1:1.95,c:wh2},{h:8.5,r0:1.95,r1:1.6,c:'#9aa3ab'},{h:9,r0:0.3,c:'#6a7278'}]).mesh;
+       const f=[];
+       for (let k=0;k<4;k++)
+         f.push(rotY(tx(prism([[0,0],[2.3,0.3],[0,4.2]],0.4,'#3a3f45'),4.85,0.2,0), 0.5+k*Math.PI/2));
+       return merge(m,...f);
+     }},
     {name:'N1', h:105, x:1, info:['USSR · 1969–1972','95 t to LEO (design)','4 flights, 4 failures','30 engines on stage 1'],
      d:'The Soviet Moon rocket. Its 30-engine first stage was never ground-tested as a unit — a cautionary tale Starship answers with cheap, testable vehicles.',
      build:()=>bandRocket([
@@ -366,6 +435,14 @@ widget('w-cutaway', api=>{
     parts.push(domeMesh(4.1, 44.5, 2.2, hl('dome', mix(steel, T.card, 0.45)), 'bdome', false));
     parts.push(domeMesh(4.1, 64.5, 2.0, mix(steel, T.card, 0.45), 'bdome2', true));
     parts.push(revolve([[0.55,3],[0.55,45]],{seg:10,c:hl('down', mix(T.ch4, T.ink, 0.15)),id:'down'}));
+    // interior stringers + slosh baffles (booster)
+    const ribC = mix(steel,'#000000',0.15);
+    const ribs=(arr,r,y0,y1,n)=>{ for(let k=0;k<n;k++)
+      arr.push(rotY(tx(boxMesh(0.10,y1-y0,0.30,{c:ribC}), r, (y0+y1)/2, 0), TAU*(k+0.5)/n)); };
+    ribs(parts,4.34,4.5,43,20); ribs(parts,4.34,46.5,63.5,20);
+    for (const by of [15,28,40]) parts.push(revolve([[4.3,by],[3.9,by-0.15]],{seg:24,c:ribC}));
+    // engine feed manifold
+    parts.push(revolve([[2.2,2.0],[2.75,2.35],[2.2,2.7]],{seg:20,c:hl('engines',mix(steel,'#000000',0.3)),id:'engines'}));
     // booster engines
     const bell=mix(steel,'#000000',0.42);
     const eng=(r,n,a0e)=>{ for(let k=0;k<n;k++){ const a=a0e+TAU*k/n;
@@ -377,11 +454,16 @@ widget('w-cutaway', api=>{
       parts.push(rotY(tx(prism([[0,0],[2.5,0],[2.5,3.8],[0,3.8]],0.45,finC,{id:'fin'}),4.4,61.8,0), Math.PI/4+k*Math.PI/2));
     // ship
     const shipParts=[];
-    shipParts.push(revolve(SHIP_PROF, {...shellOpt, colorFn:(a)=>{
+    shipParts.push(revolve(SHIP_FULL, {...shellOpt, colorFn:(a,i)=>{
       a=((a%TAU)+TAU)%TAU;
-      const t = a>0.10 && a<Math.PI-0.10;
-      return t ? hl('tiles', tileC) : hl('shull', steel);
+      const t = a>0.10 && a<Math.PI-0.10 && SHIP_FULL[i][1]<50.5;
+      const j=Math.floor(a*10.2);
+      return t ? hl('tiles', jq(tileC,i,j,0.16)) : hl('shull', jq(steel,i,j,0.06));
     }, id:'shull'}));
+    ribs(shipParts,4.34,4.5,16,20); ribs(shipParts,4.32,23,30.5,20);
+    for (const by of [10,27]) shipParts.push(revolve([[4.28,by],[3.9,by-0.15]],{seg:24,c:ribC}));
+    // header-tank feed line down the axis
+    shipParts.push(tx(revolve([[0.14,2],[0.14,44]],{seg:8,c:mix(T.lox,T.ink,0.25)}),0.85,0,0));
     const sloxC = hl('slox', T.lox);
     const sch4C = hl('sch4', T.ch4);
     shipParts.push(revolve([[4.05,4.5],[4.05,17]],{seg:20,c:sloxC,id:'slox'}));

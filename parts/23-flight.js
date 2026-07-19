@@ -143,25 +143,40 @@ widget('w-catch', api=>{
     const bx=lerp(a[1],b[1],t0), by=lerp(a[2],b[2],t0),
       tilt=lerp(a[3],b[3],t0), plume=lerp(a[4],b[4],t0);
     const nEng=b[5];
-    // tower
-    const towC=mix(T.steel, T.fig, 0.25);
+    // tower: procedural lattice truss
+    const towC=mix(T.steel, T.fig, 0.2);
+    const dkC=mix(towC,'#000000',0.18);
     const armAng = st.u<0.9 ? 0.34 : lerp(0.34, 0.10, (st.u-0.9)/0.1);
     const arm=s=>{
-      const m=boxMesh(26,2.4,2.0,{c:mix(towC,'#000000',0.28)});
-      tx(m,-13,0,0);
+      const m=merge(
+        tx(boxMesh(26,2.6,2.0,{c:mix(towC,'#000000',0.28)}), -13, 0, 0),
+        tx(boxMesh(24,0.7,2.6,{c:mix(towC,'#000000',0.38)}), -13.5, 1.6, 0)); // top rail
       rotY(m, s*armAng);
       return tx(m, 12, 74, 0);
     };
-    const braces=[];
-    for (let by2=8; by2<116; by2+=13.5)
-      braces.push(tx(boxMesh(7.6,0.9,7.6,{c:mix(towC,'#000000',0.3)}), 15.5, by2, 0));
-    const tower = merge(
-      tx(boxMesh(7,118,7,{c:towC}), 15.5, 59, 0),
-      ...braces,
-      tx(boxMesh(3.5,5,3.5,{c:mix(towC,'#000000',0.2)}), 12, 71, 0), // arm carriage
-      arm(1), arm(-1),
-      tx(boxMesh(11,3.2,11,{c:mix(towC,'#000000',0.25)}), -32, 1.6, 0), // launch mount
-    );
+    const P2=3.1, tp=[];
+    for (const [lx,lz] of [[-P2,-P2],[P2,-P2],[P2,P2],[-P2,P2]])
+      tp.push(tx(boxMesh(0.95,120,0.95,{c:towC}), lx, 60, lz));
+    for (let lv=0; lv<10; lv++){
+      const y1=2+lv*13, y2=y1+13;
+      const C4=[[-P2,-P2],[P2,-P2],[P2,P2],[-P2,P2]];
+      for (let e=0;e<4;e++){
+        const [ax,az]=C4[e], [bx,bz]=C4[(e+1)%4];
+        tp.push(strut([ax,y1,az],[bx,y1,bz],0.4,dkC));
+        tp.push((lv+e)%2 ? strut([ax,y1,az],[bx,y2,bz],0.34,dkC)
+                         : strut([bx,y1,bz],[ax,y2,az],0.34,dkC));
+      }
+    }
+    tp.push(tx(boxMesh(7.4,2.2,7.4,{c:dkC}), 0, 121, 0));           // cap
+    tp.push(tx(boxMesh(3.4,6,3.4,{c:mix(towC,'#000000',0.25)}), -3.4, 71.5, 0)); // arm carriage
+    tp.push(rotY(tx(boxMesh(11,1.6,1.5,{c:dkC}), -5.5, 92, 0), 0.5));            // QD arm
+    const towerBody = tx(merge(...tp), 15.5, 0, 0);
+    // orbital launch mount: ring on legs
+    const olm=[ tx(revolve([[5.4,4.2],[6.3,4.2],[6.3,6.4],[5.4,6.4]],{seg:22,c:dkC}),-32,0,0),
+      tx(disc(6.3,6.4,{seg:22,c:mix(dkC,'#000000',0.12),up:true}),-32,0,0) ];
+    for (let k=0;k<6;k++){ const a=TAU*k/6;
+      olm.push(tx(boxMesh(1.5,4.4,1.5,{c:dkC}), -32+5.5*Math.cos(a), 2.2, 5.5*Math.sin(a))); }
+    const tower = merge(towerBody, arm(1), arm(-1), ...olm);
     const boost = boosterMesh({engines:true, plume, plumeLen: nEng===3?14:30});
     rotZ(boost, tilt);
     tx(boost, bx, by, 0);
@@ -206,14 +221,14 @@ widget('w-heat', api=>{
       ctx.beginPath(); ctx.moveTo(x,y0); ctx.lineTo(x,y0-44); ctx.stroke();
     }
     ctx.globalAlpha=1;
-    const heatFn=(a,y)=>{
+    const heatFn=(a,y,i)=>{
       // approximate radial normal + nose slope
       const slope = y>29 ? clamp((y-29)/23,0,1)*0.9 : 0;
       const cn=Math.cos(slope);
       const n=[Math.cos(a)*cn, Math.sin(slope), Math.sin(a)*cn];
       const dot=Math.max(0, n[0]*wv[0]+n[1]*wv[1]+n[2]*wv[2]);
       const h=clamp(dot*I*0.92, 0, 1.6);
-      const base = (a>0.10 && a<Math.PI-0.10 && y<50.5) ? T.tile : T.steel;
+      const base = hullBase(a, y, i, true);
       if (h<0.12) return base;
       const glow = clamp((h-0.2)*0.75, 0, 0.9);
       if (h<1) return [mix(base, '#e0622c', h*0.9), glow];
